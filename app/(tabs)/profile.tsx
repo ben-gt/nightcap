@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useStore } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import Button from '@/components/ui/Button';
@@ -81,10 +82,11 @@ function NavRow({
 }
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useStore((s) => s.user);
   const updateUser = useStore((s) => s.updateUser);
   const bookings = useStore((s) => s.bookings);
-  const { login, logout, isLoading, authError } = useAuth();
+  const { logout, addPasskey, passkeysSupported, isLoading, authError } = useAuth();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
@@ -107,7 +109,7 @@ export default function ProfileScreen() {
 
         <Button
           title="Sign In"
-          onPress={login}
+          onPress={() => router.push('/auth/sign-in')}
           loading={isLoading}
           size="lg"
           style={{ marginTop: Spacing.xl, alignSelf: 'stretch' }}
@@ -118,7 +120,7 @@ export default function ProfileScreen() {
         )}
 
         <Pressable
-          onPress={login}
+          onPress={() => router.push({ pathname: '/auth/sign-in', params: { mode: 'signup' } })}
           disabled={isLoading}
           style={{ marginTop: Spacing.md }}
         >
@@ -322,6 +324,21 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Settings</Text>
         <View style={styles.navCard}>
+          {passkeysSupported && (
+            <>
+              <NavRow
+                icon="finger-print-outline"
+                label="Add a passkey"
+                onPress={async () => {
+                  const ok = await addPasskey();
+                  if (ok) {
+                    confirmAction('Passkey added', 'You can now sign in without a password.', () => {});
+                  }
+                }}
+              />
+              <View style={styles.navDivider} />
+            </>
+          )}
           <NavRow
             icon="card-outline"
             label="Payment methods"

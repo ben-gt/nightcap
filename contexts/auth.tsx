@@ -1,299 +1,164 @@
-import { createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react';
-import * as AuthSession from 'expo-auth-session';
-import * as WebBrowser from 'expo-web-browser';
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { useStore } from '@/store';
-import { saveTokens, loadTokens, clearTokens, isTokenExpired } from '@/lib/token-storage';
-
-WebBrowser.maybeCompleteAuthSession();
-
-const AUTH0_DOMAIN = process.env.EXPO_PUBLIC_AUTH0_DOMAIN!;
-const AUTH0_CLIENT_ID = process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID!;
-const AUTH0_AUDIENCE = process.env.EXPO_PUBLIC_AUTH0_AUDIENCE!;
-
-const discovery: AuthSession.DiscoveryDocument = {
-  authorizationEndpoint: `https://${AUTH0_DOMAIN}/authorize`,
-  tokenEndpoint: `https://${AUTH0_DOMAIN}/oauth/token`,
-  revocationEndpoint: `https://${AUTH0_DOMAIN}/oauth/revoke`,
-  userInfoEndpoint: `https://${AUTH0_DOMAIN}/userinfo`,
-  endSessionEndpoint: `https://${AUTH0_DOMAIN}/v2/logout`,
-};
-
-const redirectUri = AuthSession.makeRedirectUri({
-  scheme: 'roadsiderooms',
-  path: 'auth/callback',
-});
-
-console.log('[Auth] redirectUri:', redirectUri);
+import { authClient } from '@/lib/auth-client';
 
 interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   authError: string | null;
-  login: () => Promise<void>;
+  /** WebAuthn is available on this platform (web with passkey-capable browser). */
+  passkeysSupported: boolean;
+  signIn: (email: string, password: string) => Promise<boolean>;
+  signUp: (name: string, email: string, password: string) => Promise<boolean>;
+  signInWithPasskey: () => Promise<boolean>;
+  addPasskey: () => Promise<boolean>;
   logout: () => Promise<void>;
-  getAccessToken: () => Promise<string | null>;
+  clearAuthError: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   isAuthenticated: false,
   isLoading: true,
   authError: null,
-  login: async () => {},
+  passkeysSupported: false,
+  signIn: async () => false,
+  signUp: async () => false,
+  signInWithPasskey: async () => false,
+  addPasskey: async () => false,
   logout: async () => {},
-  getAccessToken: async () => null,
+  clearAuthError: () => {},
 });
 
 export function useAuth() {
   return useContext(AuthContext);
 }
 
-async function fetchUserProfile(accessToken: string) {
-  const res = await fetch(discovery.userInfoEndpoint!, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) throw new Error(`Failed to fetch profile: ${res.status}`);
-  return res.json();
-}
-
-async function refreshAccessToken(refreshToken: string): Promise<AuthSession.TokenResponse> {
-  const tokenRes = await AuthSession.refreshAsync(
-    {
-      clientId: AUTH0_CLIENT_ID,
-      refreshToken,
-    },
-    discovery,
-  );
-  return tokenRes;
-}
+const passkeysSupported =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  typeof window.PublicKeyCredential !== 'undefined';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const accessTokenRef = useRef<string | null>(null);
-  const refreshTokenRef = useRef<string | null>(null);
-  const expiresAtRef = useRef<number | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const setUser = useStore((s) => s.setUser);
   const clearUser = useStore((s) => s.clearUser);
-  const user = useStore((s) => s.user);
 
-  const [request, result, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: AUTH0_CLIENT_ID,
-      redirectUri,
-      scopes: ['openid', 'profile', 'email', 'offline_access'],
-      responseType: AuthSession.ResponseType.Code,
-      usePKCE: true,
-      extraParams: {
-        audience: AUTH0_AUDIENCE,
-      },
-    },
-    discovery,
-  );
+  const { data: session, isPending } = authClient.useSession();
 
-  // Hydrate session from stored tokens on app launch
+  // Mirror the Better Auth session into the app store
   useEffect(() => {
-    (async () => {
-      try {
-        const stored = await loadTokens();
-        if (!stored.refreshToken) {
-          setIsLoading(false);
-          return;
-        }
+    if (session?.user) {
+      const u = session.user;
+      const existing = useStore.getState().user;
+      setUser({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone ?? '',
+        avatarUrl: u.image ?? undefined,
+        identityStatus: u.emailVerified ? 'verified' : 'unverified',
+        paymentStatus: existing?.id === u.id ? existing.paymentStatus : 'none',
+        paymentLast4: existing?.id === u.id ? existing.paymentLast4 : undefined,
+        isVendor: u.role === 'vendor',
+        createdAt:
+          u.createdAt instanceof Date ? u.createdAt.toISOString() : String(u.createdAt),
+      });
+    } else if (!isPending) {
+      clearUser();
+    }
+  }, [session, isPending, setUser, clearUser]);
 
-        // If access token is still valid, use it
-        if (stored.accessToken && !isTokenExpired(stored.expiresAt)) {
-          accessTokenRef.current = stored.accessToken;
-          refreshTokenRef.current = stored.refreshToken;
-          expiresAtRef.current = stored.expiresAt;
-
-          const profile = await fetchUserProfile(stored.accessToken);
-          setUser({
-            id: profile.sub,
-            name: profile.name ?? profile.nickname ?? '',
-            email: profile.email ?? '',
-            phone: '',
-            avatarUrl: profile.picture ?? undefined,
-            identityStatus: profile.email_verified ? 'verified' : 'unverified',
-            paymentStatus: 'none',
-            isVendor: profile[`${AUTH0_AUDIENCE}/roles`]?.includes('vendor') ?? false,
-            createdAt: new Date().toISOString(),
-          });
-        } else {
-          // Access token expired — try refresh
-          const tokenRes = await refreshAccessToken(stored.refreshToken);
-          const newExpiresIn = tokenRes.expiresIn ?? 3600;
-          accessTokenRef.current = tokenRes.accessToken;
-          refreshTokenRef.current = tokenRes.refreshToken ?? stored.refreshToken;
-          expiresAtRef.current = Date.now() + newExpiresIn * 1000;
-
-          await saveTokens(
-            tokenRes.accessToken,
-            refreshTokenRef.current,
-            newExpiresIn,
-          );
-
-          const profile = await fetchUserProfile(tokenRes.accessToken);
-          setUser({
-            id: profile.sub,
-            name: profile.name ?? profile.nickname ?? '',
-            email: profile.email ?? '',
-            phone: '',
-            avatarUrl: profile.picture ?? undefined,
-            identityStatus: profile.email_verified ? 'verified' : 'unverified',
-            paymentStatus: 'none',
-            isVendor: profile[`${AUTH0_AUDIENCE}/roles`]?.includes('vendor') ?? false,
-            createdAt: new Date().toISOString(),
-          });
-        }
-      } catch (e) {
-        console.warn('Session hydration failed, clearing tokens:', e);
-        await clearTokens();
-        clearUser();
-      } finally {
-        setIsLoading(false);
+  const signIn = useCallback(async (email: string, password: string) => {
+    setBusy(true);
+    setAuthError(null);
+    try {
+      const { error } = await authClient.signIn.email({ email, password });
+      if (error) {
+        setAuthError(error.message ?? 'Sign in failed. Please try again.');
+        return false;
       }
-    })();
+      return true;
+    } finally {
+      setBusy(false);
+    }
   }, []);
 
-  // Handle auth code exchange after login redirect
-  useEffect(() => {
-    if (result?.type !== 'success') {
-      if (result?.type === 'error') {
-        setAuthError(result.error?.message ?? 'Login failed. Please try again.');
-        setIsLoading(false);
-      } else if (result?.type === 'dismiss') {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    const { code } = result.params;
-
-    (async () => {
-      try {
-        setAuthError(null);
-        const tokenRes = await AuthSession.exchangeCodeAsync(
-          {
-            clientId: AUTH0_CLIENT_ID,
-            code,
-            redirectUri,
-            extraParams: { code_verifier: request?.codeVerifier ?? '' },
-          },
-          discovery,
-        );
-
-        const expiresIn = tokenRes.expiresIn ?? 3600;
-        accessTokenRef.current = tokenRes.accessToken;
-        refreshTokenRef.current = tokenRes.refreshToken ?? null;
-        expiresAtRef.current = Date.now() + expiresIn * 1000;
-
-        await saveTokens(
-          tokenRes.accessToken,
-          tokenRes.refreshToken ?? null,
-          expiresIn,
-        );
-
-        const profile = await fetchUserProfile(tokenRes.accessToken);
-
-        setUser({
-          id: profile.sub,
-          name: profile.name ?? profile.nickname ?? '',
-          email: profile.email ?? '',
-          phone: '',
-          avatarUrl: profile.picture ?? undefined,
-          identityStatus: profile.email_verified ? 'verified' : 'unverified',
-          paymentStatus: 'none',
-          isVendor: profile[`${AUTH0_AUDIENCE}/roles`]?.includes('vendor') ?? false,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (e) {
-        console.error('Auth token exchange failed:', e);
-        setAuthError('Login failed. Please try again.');
-      } finally {
-        setIsLoading(false);
-      }
-    })();
-  }, [result]);
-
-  const login = useCallback(async () => {
-    setIsLoading(true);
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
+    setBusy(true);
     setAuthError(null);
-    await promptAsync();
-  }, [promptAsync]);
+    try {
+      const { error } = await authClient.signUp.email({ name, email, password });
+      if (error) {
+        setAuthError(error.message ?? 'Sign up failed. Please try again.');
+        return false;
+      }
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const signInWithPasskey = useCallback(async () => {
+    if (!passkeysSupported) {
+      setAuthError('Passkeys are not supported on this device yet.');
+      return false;
+    }
+    setBusy(true);
+    setAuthError(null);
+    try {
+      const result = await authClient.signIn.passkey();
+      if (result?.error) {
+        setAuthError(result.error.message ?? 'Passkey sign in failed.');
+        return false;
+      }
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const addPasskey = useCallback(async () => {
+    if (!passkeysSupported) {
+      setAuthError('Passkeys are not supported on this device yet.');
+      return false;
+    }
+    setBusy(true);
+    setAuthError(null);
+    try {
+      const result = await authClient.passkey.addPasskey();
+      if (result?.error) {
+        setAuthError(result.error.message ?? 'Could not add passkey.');
+        return false;
+      }
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const logout = useCallback(async () => {
-    // Revoke refresh token at Auth0
-    if (refreshTokenRef.current) {
-      try {
-        await AuthSession.revokeAsync(
-          { token: refreshTokenRef.current, clientId: AUTH0_CLIENT_ID },
-          discovery,
-        );
-      } catch (e) {
-        console.warn('Token revocation failed:', e);
-      }
-    }
-
-    accessTokenRef.current = null;
-    refreshTokenRef.current = null;
-    expiresAtRef.current = null;
-    await clearTokens();
+    await authClient.signOut();
     clearUser();
-
-    if (Platform.OS === 'web') {
-      const returnTo = encodeURIComponent(window.location.origin);
-      window.location.href =
-        `https://${AUTH0_DOMAIN}/v2/logout?client_id=${AUTH0_CLIENT_ID}&returnTo=${returnTo}`;
-    }
   }, [clearUser]);
 
-  // Provides a valid access token, refreshing if needed
-  const getAccessToken = useCallback(async (): Promise<string | null> => {
-    if (accessTokenRef.current && !isTokenExpired(expiresAtRef.current)) {
-      return accessTokenRef.current;
-    }
-
-    if (!refreshTokenRef.current) {
-      // No refresh token — force re-login
-      clearUser();
-      await clearTokens();
-      return null;
-    }
-
-    try {
-      const tokenRes = await refreshAccessToken(refreshTokenRef.current);
-      const expiresIn = tokenRes.expiresIn ?? 3600;
-      accessTokenRef.current = tokenRes.accessToken;
-      refreshTokenRef.current = tokenRes.refreshToken ?? refreshTokenRef.current;
-      expiresAtRef.current = Date.now() + expiresIn * 1000;
-
-      await saveTokens(
-        tokenRes.accessToken,
-        refreshTokenRef.current,
-        expiresIn,
-      );
-
-      return tokenRes.accessToken;
-    } catch (e) {
-      console.error('Token refresh failed:', e);
-      clearUser();
-      await clearTokens();
-      setAuthError('Your session expired. Please sign in again.');
-      return null;
-    }
-  }, [clearUser]);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated: !!user && !!accessTokenRef.current,
-        isLoading,
+        isAuthenticated: !!session?.user,
+        isLoading: isPending || busy,
         authError,
-        login,
+        passkeysSupported,
+        signIn,
+        signUp,
+        signInWithPasskey,
+        addPasskey,
         logout,
-        getAccessToken,
+        clearAuthError,
       }}
     >
       {children}

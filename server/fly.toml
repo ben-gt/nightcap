@@ -1,0 +1,45 @@
+# fly.toml — Fly.io config for the Better Auth server.
+#
+# One-time setup (run from server/):
+#   flyctl launch --no-deploy --copy-config --name roadside-rooms-auth --region syd
+#   flyctl volumes create auth_data --region syd --size 1
+#   flyctl secrets set BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+#   flyctl secrets set BETTER_AUTH_URL=https://roadside-rooms-auth.fly.dev
+#   flyctl secrets set WEB_ORIGIN=https://roadside-rooms.fly.dev
+#   flyctl secrets set PASSKEY_RP_ID=roadside-rooms.fly.dev
+# Then:
+#   flyctl deploy
+
+app = "roadside-rooms-auth"
+primary_region = "syd"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DATABASE_PATH = "/data/auth.db"
+
+[mounts]
+  source = "auth_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  # SQLite lives on a single volume, so keep exactly one machine.
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+  cpus = 1

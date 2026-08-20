@@ -2,8 +2,8 @@
 # deploy.sh — deploy the Expo web build to Fly.io.
 #
 # Usage:
-#   1. Copy .env.deploy.example to .env.deploy and fill in your Auth0 values.
-#      (.env.deploy is gitignored.)
+#   1. Copy .env.deploy.example to .env.deploy and set EXPO_PUBLIC_API_URL to
+#      your deployed auth server URL. (.env.deploy is gitignored.)
 #   2. Make sure you have flyctl installed and are logged in:
 #        curl -L https://fly.io/install.sh | sh
 #        flyctl auth login
@@ -35,9 +35,7 @@ source "$ENV_FILE"
 set +a
 
 required=(
-  EXPO_PUBLIC_AUTH0_DOMAIN
-  EXPO_PUBLIC_AUTH0_CLIENT_ID
-  EXPO_PUBLIC_AUTH0_AUDIENCE
+  EXPO_PUBLIC_API_URL
 )
 
 for var in "${required[@]}"; do
@@ -56,9 +54,7 @@ fi
 echo "Deploying to Fly.io with EXPO_PUBLIC_* baked in as build args..."
 
 flyctl deploy \
-  --build-arg "EXPO_PUBLIC_AUTH0_DOMAIN=$EXPO_PUBLIC_AUTH0_DOMAIN" \
-  --build-arg "EXPO_PUBLIC_AUTH0_CLIENT_ID=$EXPO_PUBLIC_AUTH0_CLIENT_ID" \
-  --build-arg "EXPO_PUBLIC_AUTH0_AUDIENCE=$EXPO_PUBLIC_AUTH0_AUDIENCE" \
+  --build-arg "EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL" \
   "$@"
 
 echo "Done. Open with: flyctl open"

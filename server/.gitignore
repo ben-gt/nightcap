@@ -1,0 +1,3 @@
+# local SQLite database
+data/
+.env

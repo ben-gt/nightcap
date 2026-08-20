@@ -8,13 +8,10 @@ WORKDIR /app
 # Build args for Expo public env vars (baked into the JS bundle at export time).
 # These must be passed via `flyctl deploy --build-arg KEY=VALUE` (or similar),
 # never committed to source.
-ARG EXPO_PUBLIC_AUTH0_DOMAIN
-ARG EXPO_PUBLIC_AUTH0_CLIENT_ID
-ARG EXPO_PUBLIC_AUTH0_AUDIENCE
+# EXPO_PUBLIC_API_URL is the public URL of the Better Auth server (see server/).
+ARG EXPO_PUBLIC_API_URL
 
-ENV EXPO_PUBLIC_AUTH0_DOMAIN=$EXPO_PUBLIC_AUTH0_DOMAIN \
-    EXPO_PUBLIC_AUTH0_CLIENT_ID=$EXPO_PUBLIC_AUTH0_CLIENT_ID \
-    EXPO_PUBLIC_AUTH0_AUDIENCE=$EXPO_PUBLIC_AUTH0_AUDIENCE \
+ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL \
     CI=1
 
 # Install deps first for better layer caching

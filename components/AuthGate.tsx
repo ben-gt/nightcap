@@ -12,7 +12,7 @@ interface AuthGateProps {
 }
 
 export default function AuthGate({ children, requireVendor }: AuthGateProps) {
-  const { isAuthenticated, isLoading, login, authError } = useAuth();
+  const { isAuthenticated, isLoading, authError } = useAuth();
   const user = useStore((s) => s.user);
   const router = useRouter();
 
@@ -38,7 +38,7 @@ export default function AuthGate({ children, requireVendor }: AuthGateProps) {
         {authError && <Text style={styles.error}>{authError}</Text>}
         <Button
           title="Sign In"
-          onPress={login}
+          onPress={() => router.push('/auth/sign-in')}
           size="lg"
           style={{ marginTop: Spacing.lg, alignSelf: 'stretch' }}
         />
