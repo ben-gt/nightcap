@@ -5,9 +5,15 @@ const Session = require('supertokens-node/recipe/session');
 const Passwordless = require('supertokens-node/recipe/passwordless');
 const UserRoles = require('supertokens-node/recipe/userroles');
 const UserMetadata = require('supertokens-node/recipe/usermetadata');
+const WebAuthn = require('supertokens-node/recipe/webauthn');
 const { verifySession } = require('supertokens-node/recipe/session/framework/express');
 
 const PORT = 3001;
+
+const WEBSITE_DOMAIN = process.env.WEBSITE_DOMAIN || 'https://nightcap.gnrl.tech';
+// WebAuthn relying party: must match the hostname the browser sees, otherwise
+// the authenticator refuses the challenge ("relyingPartyId mismatch").
+const RP_ID = process.env.WEBAUTHN_RP_ID || new URL(WEBSITE_DOMAIN).hostname;
 
 supertokens.init({
   framework: 'express',
@@ -18,7 +24,7 @@ supertokens.init({
   appInfo: {
     appName: 'Roadside Rooms',
     apiDomain: process.env.API_DOMAIN || 'https://nightcap.gnrl.tech',
-    websiteDomain: process.env.WEBSITE_DOMAIN || 'https://nightcap.gnrl.tech',
+    websiteDomain: WEBSITE_DOMAIN,
     apiBasePath: '/api/auth',
     websiteBasePath: '/login',
   },
@@ -37,6 +43,18 @@ supertokens.init({
         }),
       },
     }),
+    // Passkeys. Mounts /api/auth/webauthn/* (options/register, options/signin,
+    // signup, signin, credential/register, email/exists, ...).
+    WebAuthn.init({
+      getRelyingPartyId: RP_ID,
+      getRelyingPartyName: 'Nightcap',
+      getOrigin: async () => WEBSITE_DOMAIN,
+    }),
+    // NOTE: passkey users are identified by email and phone users by phone
+    // number, and they are SEPARATE users. Attaching a passkey to an existing
+    // phone account needs the AccountLinking recipe, which the self-hosted
+    // core rejects with 402 "Account linking feature is not enabled for this
+    // app" (it is a licensed feature), so it is deliberately not configured.
     Session.init(),
     UserRoles.init(),
     UserMetadata.init(),
@@ -62,6 +80,14 @@ app.get('/api/me', verifySession(), async (req, res, next) => {
     res.json({
       userId,
       phoneNumber: user?.phoneNumbers?.[0] ?? null,
+      email: user?.emails?.[0] ?? null,
+      // One entry per login method linked to this user (e.g. passwordless +
+      // webauthn once a passkey has been added to a phone account).
+      loginMethods: (user?.loginMethods ?? []).map((lm) => ({
+        recipeId: lm.recipeId,
+        phoneNumber: lm.phoneNumber ?? null,
+        email: lm.email ?? null,
+      })),
       roles,
       timeJoined: user?.timeJoined ?? null,
     });
