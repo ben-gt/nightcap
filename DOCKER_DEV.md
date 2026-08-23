@@ -1,48 +1,48 @@
-# Local dev with Docker Compose
+# Running the stack with Docker Compose
 
-Builds the Expo web static export and serves it with nginx on
-**http://localhost:3030**.
-
-```bash
-docker compose up --build
-```
-
-That's the whole setup — no files to copy, no env vars to export first.
-
-## What it does
-
-`docker-compose.yml` drives the same multi-stage `Dockerfile` used for the
-Fly.io deploy:
-
-1. **build stage** — `npm ci` then `npx expo export --platform web` with
-   `CI=1` set, so nothing prompts for input mid-build.
-2. **runtime stage** — nginx serving the static bundle, published on host port
-   `3030` (container port `8080`) to stay clear of other local services.
-
-## Auth0 values
-
-`expo export` inlines `EXPO_PUBLIC_*` into the JS bundle at build time, so they
-have to be Docker **build args** — setting them at runtime is too late.
-
-The compose file supplies throwaway defaults:
-
-| Var | Dev default |
-| --- | --- |
-| `EXPO_PUBLIC_AUTH0_DOMAIN` | `dev-local.us.auth0.com` |
-| `EXPO_PUBLIC_AUTH0_CLIENT_ID` | `localdevclientid0000000000000000` |
-| `EXPO_PUBLIC_AUTH0_AUDIENCE` | `https://api.local.dev` |
-
-These are placeholders, not a real tenant: the app builds and renders, but
-**logging in will fail**. To build against a real Auth0 tenant, either export
-the vars in your shell or put them in `.env.deploy` (gitignored) and run:
+Builds and runs the whole nightcap stack — static web app, SuperTokens auth,
+and postgres — with only nginx published on **http://localhost:3030**.
 
 ```bash
-docker compose --env-file .env.deploy up --build
+cp .env.example .env      # then fill in POSTGRES_PASSWORD + SUPERTOKENS_API_KEY
+docker compose up -d --build
 ```
 
-`.env.deploy` ships with these same dummy values so it works out of the box.
-`./deploy.sh` (Fly.io) refuses to run while they are still placeholders — swap
-in real values before deploying.
+## Services (docker-compose.yml)
+
+| Service      | Image                                    | Exposure |
+| ------------ | ---------------------------------------- | -------- |
+| `web`        | nginx + Expo static export (Dockerfile)  | host **3030** → 8080 (the only published port) |
+| `api`        | Node 20 + Express + supertokens-node (`server/`) | internal `:3001` only |
+| `supertokens`| supertokens-postgresql core (pinned tag) | internal `:3567` only |
+| `db`         | postgres:16 (named volume `db-data`)     | internal `:5432` only |
+
+nginx proxies `/api/` to the `api` container, so the browser only ever talks
+to one origin. The Cloudflare tunnel (see [TUNNEL.md](TUNNEL.md)) points at
+host port 3030 and makes the same stack available at
+https://nightcap.gnrl.tech.
+
+## Phone + OTP login (dev)
+
+There is no SMS provider wired up: the OTP is printed to the api container's
+stdout instead. Get it with:
+
+```bash
+docker compose logs api | grep 'OTP for'
+# === OTP for +61412345678: 123456 ===
+```
+
+Log in from the app's Profile tab → Sign In → enter your phone number →
+grab the code from the logs → enter it.
+
+### Granting the vendor role (unlocks /admin/*)
+
+```bash
+docker compose exec api node scripts/grant-role.js +61412345678 vendor
+```
+
+(The user must have logged in at least once first. Sign out/in afterwards to
+refresh roles in the app.)
 
 ## Rebuilding after code changes
 
@@ -50,21 +50,17 @@ The web export is a static bundle baked into the image, so a bind mount would
 not regenerate it — re-run:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-On Docker Compose >= 2.22 you can automate this by adding a `develop.watch`
-block with `action: rebuild`. It is intentionally not in the compose file
-because older Compose versions reject the schema outright, which would break
-plain `docker compose up`.
+The Expo export takes 2–4 minutes; be patient.
 
 ## Useful commands
 
 ```bash
-docker compose up --build          # build + run in the foreground
-docker compose up -d --build       # ... detached
-docker compose logs -f web         # tail nginx logs
-docker compose ps                  # health status (via /healthz)
-docker compose down                # stop and remove
-docker compose build --no-cache    # force a clean rebuild
+docker compose up -d --build       # build + run detached
+docker compose logs -f api         # auth API logs (incl. OTP codes)
+docker compose logs -f supertokens # core logs
+docker compose ps                  # health status
+docker compose down                # stop and remove (db volume survives)
 ```

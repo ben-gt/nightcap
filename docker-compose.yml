@@ -1,25 +1,75 @@
-# docker-compose.yml — local dev stack for the Expo web build.
+# docker-compose.yml — the full nightcap stack.
 #
-#   docker compose up --build     # build the static export, serve on :3030
-#   docker compose up             # reuse the previously built image
+#   cp .env.example .env      # fill in POSTGRES_PASSWORD + SUPERTOKENS_API_KEY
+#   docker compose up -d --build
 #
-# There is no manual setup step: the Auth0 build args below fall back to
-# throwaway local-dev placeholders, so a fresh clone can `docker compose up`
-# straight away.
-#
-# To build against real values instead, either export them in your shell or
-# put them in .env.deploy (gitignored) and run:
-#
-#   docker compose --env-file .env.deploy up --build
+# Only `web` (nginx, host port 3030) is published to the host. Everything else
+# — postgres, the SuperTokens core, and the Node auth API — lives on the
+# internal compose network and is reached exclusively through nginx's /api/
+# proxy. The Cloudflare tunnel (docker-compose.tunnel.yml) points at host
+# port 3030, so the public URL gets the app and the auth API together.
 #
 # Note on live reload: `expo export` produces a *static* bundle that nginx
 # serves from the image, so bind-mounting the source would not regenerate it.
-# Rebuild with `docker compose up --build` after changing app code. (On Docker
-# Compose >= 2.22 you can add a `develop.watch` block with `action: rebuild`
-# to automate that; the schema is rejected by older Compose versions, so it is
-# deliberately left out here.)
+# Rebuild with `docker compose up -d --build` after changing app code.
 
 services:
+  db:
+    image: postgres:16
+    container_name: nightcap-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supertokens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: supertokens
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supertokens -d supertokens"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  supertokens:
+    # Pinned: 12.1 == core 12.1.1 (verified against supertokens-node 24.x)
+    image: registry.supertokens.io/supertokens/supertokens-postgresql:12.1
+    container_name: nightcap-supertokens
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_CONNECTION_URI: "postgresql://supertokens:${POSTGRES_PASSWORD}@db:5432/supertokens"
+      API_KEYS: ${SUPERTOKENS_API_KEY:?set in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/3567'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
+  api:
+    build:
+      context: ./server
+    image: nightcap-api:dev
+    container_name: nightcap-api
+    restart: unless-stopped
+    depends_on:
+      supertokens:
+        condition: service_healthy
+    environment:
+      SUPERTOKENS_CONNECTION_URI: http://supertokens:3567
+      SUPERTOKENS_API_KEY: ${SUPERTOKENS_API_KEY}
+      API_DOMAIN: https://nightcap.gnrl.tech
+      WEBSITE_DOMAIN: https://nightcap.gnrl.tech
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3001/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
   web:
     image: nightcap-web:dev
     container_name: nightcap-web
@@ -28,15 +78,13 @@ services:
       dockerfile: Dockerfile
       target: runtime
       args:
-        # Metro inlines EXPO_PUBLIC_* into the JS bundle during `expo export`,
-        # so these must be *build* args — runtime env vars are too late.
-        EXPO_PUBLIC_AUTH0_DOMAIN: ${EXPO_PUBLIC_AUTH0_DOMAIN:-dev-local.us.auth0.com}
-        EXPO_PUBLIC_AUTH0_CLIENT_ID: ${EXPO_PUBLIC_AUTH0_CLIENT_ID:-localdevclientid0000000000000000}
-        EXPO_PUBLIC_AUTH0_AUDIENCE: ${EXPO_PUBLIC_AUTH0_AUDIENCE:-https://api.local.dev}
         # Keeps expo/npm non-interactive so the build never blocks on a prompt.
         CI: ${CI:-1}
+    depends_on:
+      - api
     ports:
       # 3030 on the host to avoid clashing with other local services.
+      # The ONLY published port in this stack.
       - "3030:8080"
     restart: unless-stopped
     healthcheck:
@@ -45,3 +93,6 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
+
+volumes:
+  db-data:
