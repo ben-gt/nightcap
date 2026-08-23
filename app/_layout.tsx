@@ -49,6 +49,7 @@ export default function RootLayout() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="login" options={{ title: 'Sign In' }} />
               <Stack.Screen name="listing/[id]" options={{ title: 'Details' }} />
               <Stack.Screen name="booking/[id]" options={{ title: 'Book' }} />
               <Stack.Screen name="confirmation/[id]" options={{ title: 'Confirmed', headerBackVisible: false }} />
