@@ -2,7 +2,7 @@
   "name": "nightcap-auth-api",
   "version": "1.0.0",
   "private": true,
-  "description": "SuperTokens auth API for the nightcap web app (phone + OTP)",
+  "description": "SuperTokens auth API for the nightcap web app (phone + OTP, passkeys)",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
