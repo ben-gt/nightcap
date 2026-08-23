@@ -1,51 +1,17 @@
 #!/usr/bin/env bash
-# deploy.sh — deploy the Expo web build to Fly.io.
+# deploy.sh — LEGACY: deploy the Expo web build to Fly.io.
 #
-# Usage:
-#   1. Copy .env.deploy.example to .env.deploy and fill in your Auth0 values.
-#      (.env.deploy is gitignored.)
-#   2. Make sure you have flyctl installed and are logged in:
-#        curl -L https://fly.io/install.sh | sh
-#        flyctl auth login
-#   3. First time only: create the app
-#        flyctl launch --no-deploy --copy-config --name roadside-rooms --region syd
-#      (or pick your own name/region; update fly.toml's `app` to match)
-#   4. Run this script:
-#        ./deploy.sh
+# The canonical deployment is now docker compose + the Cloudflare tunnel
+# (see DOCKER_DEV.md and TUNNEL.md). This script only deploys the static
+# web bundle; the SuperTokens auth stack (postgres + core + api) does NOT
+# run on Fly, so login will not work on a Fly deploy without extra work.
 #
-# Build-arg values are read from .env.deploy and passed to the Docker build
-# so EXPO_PUBLIC_* vars get baked into the static bundle at export time.
+# The bundle is environment-independent (auth uses same-origin /api/auth),
+# so no build args are required.
 
 set -euo pipefail
 
 cd "$(dirname "$0")"
-
-ENV_FILE=".env.deploy"
-
-if [[ ! -f "$ENV_FILE" ]]; then
-  echo "Error: $ENV_FILE not found." >&2
-  echo "Copy .env.deploy.example to $ENV_FILE and fill in the values." >&2
-  exit 1
-fi
-
-# Load env file (KEY=VALUE lines, # comments OK)
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
-
-required=(
-  EXPO_PUBLIC_AUTH0_DOMAIN
-  EXPO_PUBLIC_AUTH0_CLIENT_ID
-  EXPO_PUBLIC_AUTH0_AUDIENCE
-)
-
-for var in "${required[@]}"; do
-  if [[ -z "${!var:-}" ]]; then
-    echo "Error: $var is empty in $ENV_FILE" >&2
-    exit 1
-  fi
-done
 
 if ! command -v flyctl >/dev/null 2>&1; then
   echo "Error: flyctl not found in PATH." >&2
@@ -53,12 +19,9 @@ if ! command -v flyctl >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Deploying to Fly.io with EXPO_PUBLIC_* baked in as build args..."
+echo "NOTE: Fly deploy is legacy — it serves the static web app only," >&2
+echo "without the SuperTokens auth API. See DOCKER_DEV.md for the full stack." >&2
 
-flyctl deploy \
-  --build-arg "EXPO_PUBLIC_AUTH0_DOMAIN=$EXPO_PUBLIC_AUTH0_DOMAIN" \
-  --build-arg "EXPO_PUBLIC_AUTH0_CLIENT_ID=$EXPO_PUBLIC_AUTH0_CLIENT_ID" \
-  --build-arg "EXPO_PUBLIC_AUTH0_AUDIENCE=$EXPO_PUBLIC_AUTH0_AUDIENCE" \
-  "$@"
+flyctl deploy "$@"
 
 echo "Done. Open with: flyctl open"
