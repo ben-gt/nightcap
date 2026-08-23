@@ -11,7 +11,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import { useAuth } from '@/contexts/auth';
-import { router } from 'expo-router';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
@@ -361,12 +360,6 @@ export default function ProfileScreen() {
             onPress={() =>
               confirmAction('Terms', 'Terms and conditions coming soon.', () => {})
             }
-          />
-          <View style={styles.navDivider} />
-          <NavRow
-            icon="finger-print-outline"
-            label="Add a passkey"
-            onPress={() => router.push('/login?mode=passkey')}
           />
           <View style={styles.navDivider} />
           <NavRow
