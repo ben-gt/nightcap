@@ -13,7 +13,7 @@ interface AuthContextValue {
   authError: string | null;
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  /** Re-fetch /api/me and hydrate the store. Called after OTP consume. */
+  /** Re-fetch /api/me and hydrate the store. Called after OTP consume / passkey sign-in. */
   refreshUser: () => Promise<void>;
 }
 
@@ -33,6 +33,8 @@ export function useAuth() {
 interface Me {
   userId: string;
   phoneNumber: string | null;
+  email: string | null;
+  loginMethods?: { recipeId: string; phoneNumber: string | null; email: string | null }[];
   roles: string[];
   timeJoined: number | null;
 }
@@ -58,10 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = await fetchMe();
     setUser({
       id: me.userId,
-      name: me.phoneNumber ?? 'Guest',
-      email: '',
+      name: me.phoneNumber ?? me.email ?? 'Guest',
+      email: me.email ?? '',
       phone: me.phoneNumber ?? '',
-      identityStatus: 'verified', // phone verified via OTP
+      // Phone is OTP-verified; a passkey-only account has an unverified email.
+      identityStatus: me.phoneNumber ? 'verified' : 'unverified',
       paymentStatus: 'none',
       isVendor: me.roles.includes('vendor') || me.roles.includes('admin'),
       createdAt: new Date(me.timeJoined ?? Date.now()).toISOString(),
@@ -90,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [hydrateUser, clearUser]);
 
-  // Entry point for every "Sign In" button: navigate to the phone+OTP screen.
+  // Entry point for every "Sign In" button: navigate to the phone+OTP / passkey screen.
   const login = useCallback(async () => {
     setAuthError(null);
     router.push('/login');

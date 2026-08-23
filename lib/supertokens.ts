@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import SuperTokens from 'supertokens-web-js';
 import Session from 'supertokens-web-js/recipe/session';
 import Passwordless from 'supertokens-web-js/recipe/passwordless';
+import WebAuthn from 'supertokens-web-js/recipe/webauthn';
 
 let initialized = false;
 
@@ -22,7 +23,8 @@ export function initSuperTokens(): void {
       apiDomain: window.location.origin,
       apiBasePath: '/api/auth',
     },
-    recipeList: [Session.init(), Passwordless.init()],
+    // Passwordless = phone + OTP; WebAuthn = passkeys (email identified).
+    recipeList: [Session.init(), Passwordless.init(), WebAuthn.init()],
   });
   initialized = true;
 }
