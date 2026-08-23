@@ -12,10 +12,14 @@ ARG EXPO_PUBLIC_AUTH0_DOMAIN
 ARG EXPO_PUBLIC_AUTH0_CLIENT_ID
 ARG EXPO_PUBLIC_AUTH0_AUDIENCE
 
+# Non-interactive build (no expo/npm prompts). Defaults to 1 so plain
+# `docker build` / `flyctl deploy` behave the same as docker compose.
+ARG CI=1
+
 ENV EXPO_PUBLIC_AUTH0_DOMAIN=$EXPO_PUBLIC_AUTH0_DOMAIN \
     EXPO_PUBLIC_AUTH0_CLIENT_ID=$EXPO_PUBLIC_AUTH0_CLIENT_ID \
     EXPO_PUBLIC_AUTH0_AUDIENCE=$EXPO_PUBLIC_AUTH0_AUDIENCE \
-    CI=1
+    CI=$CI
 
 # Install deps first for better layer caching
 COPY package.json package-lock.json ./

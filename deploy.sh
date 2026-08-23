@@ -40,11 +40,31 @@ required=(
   EXPO_PUBLIC_AUTH0_AUDIENCE
 )
 
+# Values that mean "this is still a placeholder". The local dev stack
+# (docker-compose.yml) seeds .env.deploy with dummies, so guard against
+# accidentally baking those into a real Fly deploy.
+placeholders=(
+  "dev-local.us.auth0.com"
+  "localdevclientid0000000000000000"
+  "https://api.local.dev"
+  "your-tenant.auth0.com"
+  "your-client-id"
+  "https://your-api-identifier"
+)
+
 for var in "${required[@]}"; do
   if [[ -z "${!var:-}" ]]; then
     echo "Error: $var is empty in $ENV_FILE" >&2
     exit 1
   fi
+  for placeholder in "${placeholders[@]}"; do
+    if [[ "${!var}" == "$placeholder" ]]; then
+      echo "Error: $var is still the placeholder '$placeholder' in $ENV_FILE." >&2
+      echo "Those are the local-dev dummies used by docker-compose.yml." >&2
+      echo "Replace them with your real Auth0 values before deploying." >&2
+      exit 1
+    fi
+  done
 done
 
 if ! command -v flyctl >/dev/null 2>&1; then

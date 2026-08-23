@@ -2,6 +2,9 @@
 
 This deploys the Expo web export as a static site behind nginx.
 
+For running the same build locally, see [DOCKER_DEV.md](DOCKER_DEV.md)
+(`docker compose up --build` on http://localhost:3030).
+
 ## Files
 
 - `Dockerfile` — multi-stage: builds `expo export --platform web`, then serves with nginx.
@@ -10,6 +13,7 @@ This deploys the Expo web export as a static site behind nginx.
 - `.dockerignore` — keeps node_modules, .git, .env etc. out of the build context.
 - `deploy.sh` — wraps `flyctl deploy`, passing your local `.env.deploy` values as Docker build args.
 - `.env.deploy.example` — template for the Auth0 env values.
+- `docker-compose.yml` — local dev: same build, nginx on port 3030, dummy Auth0 values.
 
 ## One-time setup
 
@@ -29,6 +33,10 @@ flyctl launch --no-deploy --copy-config --name roadside-rooms --region syd
 cp .env.deploy.example .env.deploy
 $EDITOR .env.deploy
 ```
+
+Note: if you have run the local dev stack, `.env.deploy` may already exist with
+the dummy values from `docker-compose.yml`. `deploy.sh` will refuse to deploy
+until you replace them with real ones.
 
 ## Deploying
 
