@@ -1,0 +1,47 @@
+# docker-compose.yml — local dev stack for the Expo web build.
+#
+#   docker compose up --build     # build the static export, serve on :3030
+#   docker compose up             # reuse the previously built image
+#
+# There is no manual setup step: the Auth0 build args below fall back to
+# throwaway local-dev placeholders, so a fresh clone can `docker compose up`
+# straight away.
+#
+# To build against real values instead, either export them in your shell or
+# put them in .env.deploy (gitignored) and run:
+#
+#   docker compose --env-file .env.deploy up --build
+#
+# Note on live reload: `expo export` produces a *static* bundle that nginx
+# serves from the image, so bind-mounting the source would not regenerate it.
+# Rebuild with `docker compose up --build` after changing app code. (On Docker
+# Compose >= 2.22 you can add a `develop.watch` block with `action: rebuild`
+# to automate that; the schema is rejected by older Compose versions, so it is
+# deliberately left out here.)
+
+services:
+  web:
+    image: nightcap-web:dev
+    container_name: nightcap-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        # Metro inlines EXPO_PUBLIC_* into the JS bundle during `expo export`,
+        # so these must be *build* args — runtime env vars are too late.
+        EXPO_PUBLIC_AUTH0_DOMAIN: ${EXPO_PUBLIC_AUTH0_DOMAIN:-dev-local.us.auth0.com}
+        EXPO_PUBLIC_AUTH0_CLIENT_ID: ${EXPO_PUBLIC_AUTH0_CLIENT_ID:-localdevclientid0000000000000000}
+        EXPO_PUBLIC_AUTH0_AUDIENCE: ${EXPO_PUBLIC_AUTH0_AUDIENCE:-https://api.local.dev}
+        # Keeps expo/npm non-interactive so the build never blocks on a prompt.
+        CI: ${CI:-1}
+    ports:
+      # 3030 on the host to avoid clashing with other local services.
+      - "3030:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
