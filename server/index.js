@@ -6,7 +6,6 @@ const Passwordless = require('supertokens-node/recipe/passwordless');
 const UserRoles = require('supertokens-node/recipe/userroles');
 const UserMetadata = require('supertokens-node/recipe/usermetadata');
 const WebAuthn = require('supertokens-node/recipe/webauthn');
-const AccountLinking = require('supertokens-node/recipe/accountlinking');
 const { verifySession } = require('supertokens-node/recipe/session/framework/express');
 
 const PORT = 3001;
@@ -51,21 +50,11 @@ supertokens.init({
       getRelyingPartyName: 'Nightcap',
       getOrigin: async () => WEBSITE_DOMAIN,
     }),
-    // Account linking is ONLY used to attach a passkey to the user who is
-    // already signed in (webauthn signup with shouldTryLinkingWithSessionUser).
-    // With no session we never auto-link, so a plain passkey sign-up and a
-    // plain phone sign-up remain separate users and nothing is merged
-    // implicitly.
-    AccountLinking.init({
-      shouldDoAutomaticAccountLinking: async (_newAccountInfo, _user, session) => {
-        if (session !== undefined) {
-          // Phone is already OTP-verified; the passkey email is not verified
-          // (we have no email delivery) so don't require verification.
-          return { shouldAutomaticallyLink: true, shouldRequireVerification: false };
-        }
-        return { shouldAutomaticallyLink: false };
-      },
-    }),
+    // NOTE: passkey users are identified by email and phone users by phone
+    // number, and they are SEPARATE users. Attaching a passkey to an existing
+    // phone account needs the AccountLinking recipe, which the self-hosted
+    // core rejects with 402 "Account linking feature is not enabled for this
+    // app" (it is a licensed feature), so it is deliberately not configured.
     Session.init(),
     UserRoles.init(),
     UserMetadata.init(),

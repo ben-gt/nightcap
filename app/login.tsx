@@ -60,8 +60,6 @@ export default function LoginScreen() {
   const [passkeySupport, setPasskeySupport] = useState<'unknown' | 'yes' | 'no'>('unknown');
 
   const sentTo = normalisePhone(phone);
-  // A signed-in user landing here is adding a passkey to their existing account.
-  const addingToAccount = step === 'passkey' && isAuthenticated;
 
   useEffect(() => {
     if (step !== 'passkey' || passkeySupport !== 'unknown') return;
@@ -176,20 +174,18 @@ export default function LoginScreen() {
     return value;
   }
 
-  /** Create a passkey: standalone sign-up, or attach to the signed-in account. */
+  /**
+   * Create a passkey (a new email-identified account). Passkey accounts are
+   * separate from phone accounts: the self-hosted SuperTokens core does not
+   * license account linking, so there is no "add a passkey to my phone account".
+   */
   async function handleCreatePasskey() {
     const value = validEmail();
     if (!value) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await WebAuthn.registerCredentialWithSignUp({
-        email: value,
-        // When a phone+OTP session exists, link the new passkey login method to
-        // that user instead of creating a separate account.
-        shouldTryLinkingWithSessionUser: addingToAccount,
-        userContext: {},
-      });
+      const res = await WebAuthn.registerCredentialWithSignUp({ email: value, userContext: {} });
       switch (res.status) {
         case 'OK':
           await refreshUser();
@@ -205,11 +201,7 @@ export default function LoginScreen() {
           setError(describePasskeyError(res.error, 'create'));
           return;
         case 'EMAIL_ALREADY_EXISTS_ERROR':
-          setError(
-            addingToAccount
-              ? 'That email already belongs to another account, so it can\'t be added to this one.'
-              : 'An account with that email already exists. Use "Sign in with a passkey" instead.',
-          );
+          setError('An account with that email already exists. Use "Sign in with a passkey" instead.');
           return;
         case 'INVALID_EMAIL_ERROR':
           setError('Enter a valid email address.');
@@ -221,8 +213,7 @@ export default function LoginScreen() {
           setError(res.message);
           return;
         default:
-          // OPTIONS_NOT_FOUND / INVALID_OPTIONS / INVALID_CREDENTIALS /
-          // INVALID_AUTHENTICATOR / LINKING_TO_SESSION_USER_FAILED (server-side)
+          // OPTIONS_NOT_FOUND / INVALID_OPTIONS / INVALID_CREDENTIALS / INVALID_AUTHENTICATOR
           setError(`Could not create the passkey (${(res as any).status}). Please try again.`);
       }
     } catch (e: any) {
@@ -339,31 +330,31 @@ export default function LoginScreen() {
           </>
         ) : step === 'passkey' ? (
           <>
-            <Text style={styles.title}>
-              {addingToAccount ? 'Add a passkey to your account' : 'Use a passkey'}
-            </Text>
+            <Text style={styles.title}>Use a passkey</Text>
             <Text style={styles.subtitle}>
-              {addingToAccount
-                ? 'Next time, sign in with Touch ID, Face ID, Windows Hello or your phone — no code needed.'
-                : 'Sign in with Touch ID, Face ID, Windows Hello or your phone.\nNew here? Enter your email to create a passkey.'}
+              Sign in with Touch ID, Face ID, Windows Hello or your phone.{'\n'}
+              New here? Enter your email to create a passkey.
             </Text>
-            {!addingToAccount && (
-              <Button
-                title="Sign in with a passkey"
-                onPress={handlePasskeySignIn}
-                loading={busy}
-                disabled={passkeySupport === 'no'}
-                size="lg"
-                style={styles.primaryBtn}
-              />
+            {isAuthenticated && (
+              <Text style={styles.warning}>
+                You&apos;re already signed in. Passkey accounts are separate from phone
+                accounts — signing in or creating a passkey here switches you to that
+                account.
+              </Text>
             )}
-            {!addingToAccount && (
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>new passkey</Text>
-                <View style={styles.dividerLine} />
-              </View>
-            )}
+            <Button
+              title="Sign in with a passkey"
+              onPress={handlePasskeySignIn}
+              loading={busy}
+              disabled={passkeySupport === 'no'}
+              size="lg"
+              style={styles.primaryBtn}
+            />
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>new passkey</Text>
+              <View style={styles.dividerLine} />
+            </View>
             <Input
               label="Email"
               value={email}
@@ -371,17 +362,16 @@ export default function LoginScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              autoFocus={addingToAccount}
               placeholder="you@example.com"
               containerStyle={styles.input}
               onSubmitEditing={handleCreatePasskey}
             />
             <Button
-              title={addingToAccount ? 'Create passkey for this account' : 'Create a passkey'}
+              title="Create a passkey"
               onPress={handleCreatePasskey}
               loading={busy}
               disabled={passkeySupport === 'no'}
-              variant={addingToAccount ? 'primary' : 'outline'}
+              variant="outline"
               size="lg"
               style={styles.primaryBtn}
             />
@@ -389,11 +379,6 @@ export default function LoginScreen() {
               <Pressable onPress={() => switchTo('phone')} disabled={busy}>
                 <Text style={styles.link}>Use phone instead</Text>
               </Pressable>
-              {addingToAccount && (
-                <Pressable onPress={finish} disabled={busy}>
-                  <Text style={styles.link}>Cancel</Text>
-                </Pressable>
-              )}
             </View>
           </>
         ) : (
@@ -500,6 +485,13 @@ const styles = StyleSheet.create({
     fontSize: FontSize.label,
     textAlign: 'center',
     marginTop: Spacing.md,
+  },
+  warning: {
+    color: Colors.warning,
+    fontSize: FontSize.label,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: Spacing.lg,
   },
   dividerRow: {
     flexDirection: 'row',
