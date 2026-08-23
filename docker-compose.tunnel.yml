@@ -1,0 +1,29 @@
+# docker-compose.tunnel.yml — Cloudflare tunnel in front of the running web
+# container. Deliberately a separate compose project (`name:` below) so that
+# bringing it up/down can never recreate or otherwise touch `nightcap-web`.
+#
+#   docker compose -f docker-compose.tunnel.yml up -d     # start
+#   docker compose -f docker-compose.tunnel.yml logs -f   # watch connections
+#   docker compose -f docker-compose.tunnel.yml down      # stop
+#
+# The tunnel is REMOTELY MANAGED: its ingress rules (public hostname → service)
+# live in the Cloudflare Zero Trust dashboard, not in this repo. The agent only
+# needs the tunnel token, which it reads from `.env.tunnel` (gitignored):
+#
+#   TUNNEL_TOKEN=<token from the Cloudflare dashboard>
+#
+# `network_mode: host` matters: the dashboard-side service target is
+# http://localhost:3030, which only resolves to the web container's published
+# host port if cloudflared shares the host's network namespace.
+
+name: nightcap-tunnel
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.3.0
+    container_name: nightcap-cloudflared
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel --no-autoupdate run
+    env_file:
+      - .env.tunnel

@@ -5,17 +5,11 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Build args for Expo public env vars (baked into the JS bundle at export time).
-# These must be passed via `flyctl deploy --build-arg KEY=VALUE` (or similar),
-# never committed to source.
-ARG EXPO_PUBLIC_AUTH0_DOMAIN
-ARG EXPO_PUBLIC_AUTH0_CLIENT_ID
-ARG EXPO_PUBLIC_AUTH0_AUDIENCE
-
-ENV EXPO_PUBLIC_AUTH0_DOMAIN=$EXPO_PUBLIC_AUTH0_DOMAIN \
-    EXPO_PUBLIC_AUTH0_CLIENT_ID=$EXPO_PUBLIC_AUTH0_CLIENT_ID \
-    EXPO_PUBLIC_AUTH0_AUDIENCE=$EXPO_PUBLIC_AUTH0_AUDIENCE \
-    CI=1
+# Non-interactive build (no expo/npm prompts). The bundle is
+# environment-independent: auth talks to the same-origin /api/auth, so no
+# build args are needed.
+ARG CI=1
+ENV CI=$CI
 
 # Install deps first for better layer caching
 COPY package.json package-lock.json ./
