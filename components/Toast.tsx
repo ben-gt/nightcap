@@ -70,7 +70,7 @@ export default function ToastHost() {
           <Text style={styles.title}>{current.title}</Text>
           {current.message ? <Text style={styles.message}>{current.message}</Text> : null}
         </View>
-        <Pressable onPress={dismiss} hitSlop={8} accessibilityLabel="Dismiss">
+        <Pressable onPress={dismiss} hitSlop={13} accessibilityLabel="Dismiss notification" accessibilityRole="button">
           <Ionicons name="close" size={18} color={Colors.textLo} />
         </Pressable>
       </Animated.View>

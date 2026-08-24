@@ -54,11 +54,11 @@ export default function YearView({
     <View style={styles.container}>
       {/* Year navigation */}
       <View style={styles.nav}>
-        <Pressable onPress={() => onChangeDate(subYears(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(subYears(selectedDate, 1))} hitSlop={12} accessibilityLabel="Previous year" accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={Colors.textHi} />
         </Pressable>
         <Text style={styles.navTitle}>{year}</Text>
-        <Pressable onPress={() => onChangeDate(addYears(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(addYears(selectedDate, 1))} hitSlop={12} accessibilityLabel="Next year" accessibilityRole="button">
           <Ionicons name="chevron-forward" size={24} color={Colors.textHi} />
         </Pressable>
       </View>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: Colors.textMuted,
-    fontSize: 8,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   miniDayGrid: {
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   },
   miniDayText: {
     color: Colors.textHi,
-    fontSize: 8,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   miniDayTextOutside: {

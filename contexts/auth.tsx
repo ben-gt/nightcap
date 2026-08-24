@@ -60,7 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = await fetchMe();
     setUser({
       id: me.userId,
-      name: me.phoneNumber ?? me.email ?? 'Guest',
+      // No name is known at sign-in (phone + passkey accounts carry none).
+      // Leave it empty rather than showing the phone/email as a "name": the
+      // Profile screen prompts for it and the reserve form requires it.
+      name: '',
       email: me.email ?? '',
       phone: me.phoneNumber ?? '',
       // Phone is OTP-verified; a passkey-only account has an unverified email.

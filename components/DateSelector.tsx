@@ -19,6 +19,44 @@ function formatDisplay(dateStr: string): string {
   return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/** Short form for the preset cards ("Sun 23 Aug") so it always fits on one line. */
+function formatPreset(dateStr: string): string {
+  return formatDisplay(dateStr).replace(',', '');
+}
+
+/** One preset card: identical structure and height for all three. */
+function PresetCard({
+  title,
+  subtitle,
+  active,
+  onPress,
+  testID,
+}: {
+  title: string;
+  subtitle: string;
+  active: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  return (
+    <Pressable
+      style={[styles.preset, active && styles.presetActive]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${title}, ${subtitle}`}
+      testID={testID}
+    >
+      <Text style={[styles.presetText, active && styles.presetTextActive]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[styles.presetSubtext, active && styles.presetSubtextActive]} numberOfLines={1}>
+        {subtitle}
+      </Text>
+    </Pressable>
+  );
+}
+
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + days);
@@ -65,41 +103,27 @@ export default function DateSelector({
       <Text style={styles.label}>When do you need a bed?</Text>
 
       <View style={styles.presets}>
-        <Pressable
-          style={[styles.preset, activePreset === 'tonight' && styles.presetActive]}
+        <PresetCard
+          title="Tonight"
+          subtitle={formatPreset(today)}
+          active={activePreset === 'tonight'}
           onPress={() => selectPreset('tonight')}
-        >
-          <Text style={[styles.presetText, activePreset === 'tonight' && styles.presetTextActive]}>
-            Tonight
-          </Text>
-          <Text style={[styles.presetSubtext, activePreset === 'tonight' && styles.presetSubtextActive]}>
-            {formatDisplay(today)}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.preset, activePreset === 'tomorrow' && styles.presetActive]}
+          testID="date-preset"
+        />
+        <PresetCard
+          title="Tomorrow"
+          subtitle={formatPreset(tomorrowDate)}
+          active={activePreset === 'tomorrow'}
           onPress={() => selectPreset('tomorrow')}
-        >
-          <Text style={[styles.presetText, activePreset === 'tomorrow' && styles.presetTextActive]}>
-            Tomorrow
-          </Text>
-          <Text style={[styles.presetSubtext, activePreset === 'tomorrow' && styles.presetSubtextActive]}>
-            {formatDisplay(tomorrowDate)}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.preset, activePreset === 'custom' && styles.presetActive]}
+          testID="date-preset"
+        />
+        <PresetCard
+          title="Pick dates"
+          subtitle="Custom"
+          active={activePreset === 'custom'}
           onPress={() => selectPreset('custom')}
-        >
-          <Text style={[styles.presetText, activePreset === 'custom' && styles.presetTextActive]}>
-            Pick Dates
-          </Text>
-          <Text style={[styles.presetSubtext, activePreset === 'custom' && styles.presetSubtextActive]}>
-            Custom
-          </Text>
-        </Pressable>
+          testID="date-preset"
+        />
       </View>
 
       {showCustom && (
@@ -186,10 +210,13 @@ const styles = StyleSheet.create({
   },
   preset: {
     flex: 1,
+    height: 68,
     backgroundColor: Colors.bgElevatedHi,
     borderRadius: BorderRadius.md,
-    padding: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: Colors.border,
   },
@@ -199,7 +226,7 @@ const styles = StyleSheet.create({
   },
   presetText: {
     color: Colors.textMid,
-    fontSize: FontSize.body,
+    fontSize: FontSize.label,
     fontWeight: '700',
     fontFamily: 'Inter-Bold',
   },
@@ -209,7 +236,7 @@ const styles = StyleSheet.create({
   presetSubtext: {
     color: Colors.textLo,
     fontSize: FontSize.caption,
-    marginTop: 2,
+    marginTop: 3,
   },
   presetSubtextActive: {
     color: Colors.accentHi,
@@ -224,7 +251,7 @@ const styles = StyleSheet.create({
   },
   customLabel: {
     color: Colors.textMid,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.small,
     fontWeight: '600',
     fontFamily: 'Inter-SemiBold',
     marginBottom: Spacing.xs,

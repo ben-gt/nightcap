@@ -61,16 +61,20 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     backgroundColor: Colors.bgElevatedHi,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: Colors.border,
     borderRadius: BorderRadius.md,
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 48,
   },
+  // The single focus treatment: the wrapper (icon included) gets the accent
+  // border plus a soft halo. The inner TextInput's browser outline is
+  // suppressed below so there is never a second ring.
   inputFocused: {
     borderColor: Colors.accent,
     backgroundColor: Colors.bgElevated,
+    boxShadow: '0 0 0 3px rgba(232, 165, 48, 0.28)',
   },
   inputError: {
     borderColor: Colors.danger,
@@ -86,6 +90,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.body,
     fontFamily: 'Inter-Regular',
     minHeight: 48,
+    // Suppress the browser's own focus outline: the field carries one accent ring instead.
+    outlineWidth: 0,
   },
   inputWithIcon: {
     paddingLeft: Spacing.sm,
