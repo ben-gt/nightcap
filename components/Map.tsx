@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
-import { Colors, FontSize, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Spacing, ThemeName } from '@/constants/theme';
 import { Listing } from '@/types';
 
 interface MapProps {
   listings: Listing[];
   onMarkerPress: (listing: Listing) => void;
+  theme: ThemeName;
+  userLocation?: { latitude: number; longitude: number } | null;
   initialCenter?: [number, number];
   initialZoom?: number;
   onReady?: () => void;

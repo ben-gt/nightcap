@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { StyleSheet, View, Pressable, Text } from 'react-native';
-import { Colors, Spacing, BorderRadius } from '@/constants/theme';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Colors, ThemeName } from '@/constants/theme';
 import { Listing } from '@/types';
-import { useStore } from '@/store';
 
-// Dark tile layer — matches the app's dark theme
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+// Carto raster tiles in both palettes; the layer swaps in place on toggle.
+const TILE_URLS: Record<ThemeName, string> = {
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+};
 const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 
-/** CSS overrides for Leaflet controls to match dark theme */
-const DARK_THEME_CSS = `
+/**
+ * Leaflet control styling. Colours are var(--rr-*) references, so the one
+ * stylesheet follows the active theme with no re-injection.
+ */
+const CONTROL_CSS = `
   .leaflet-control-zoom a,
   .leaflet-touch .leaflet-control-zoom a {
     background-color: ${Colors.bgElevated} !important;
@@ -39,11 +44,15 @@ const DARK_THEME_CSS = `
 interface MapProps {
   listings: Listing[];
   onMarkerPress: (listing: Listing) => void;
+  /** The active theme, for the tile layer (pin colours theme via CSS vars). */
+  theme: ThemeName;
+  /** Real device position (from useGeolocation) — drawn as the blue dot. */
+  userLocation?: { latitude: number; longitude: number } | null;
   initialCenter?: [number, number];
   initialZoom?: number;
   /** Fired once the first map tiles have rendered (or after a fallback timeout). */
   onReady?: () => void;
-  /** Fly to a listing; `nonce` lets the same listing be re-focused. */
+  /** Fly to a point; `nonce` lets the same point be re-focused. */
   focus?: { latitude: number; longitude: number; nonce: number } | null;
 }
 
@@ -51,17 +60,14 @@ const GEOLOCATION_ZOOM = 9;
 const READY_FALLBACK_MS = 6000;
 
 function createPriceIcon(L: any, price: number, available: boolean) {
-  const bg = available ? Colors.bgElevated : Colors.bgElevated;
   const textColor = available ? Colors.accent : Colors.textLo;
-  const borderColor = available
-    ? 'rgba(245,238,220,0.6)'
-    : 'rgba(245,238,220,0.25)';
+  const borderColor = available ? Colors.pinBorder : Colors.pinBorderMuted;
   const opacity = available ? '1' : '0.7';
 
   return L.divIcon({
     className: 'rr-marker',
     html: `<div style="
-      background: ${bg};
+      background: ${Colors.bgElevated};
       color: ${textColor};
       padding: 3px 8px;
       border-radius: 12px;
@@ -85,7 +91,7 @@ function createYouAreHereIcon(L: any) {
     className: 'rr-marker rr-you',
     html: `<div style="
       width: 16px; height: 16px;
-      background: #3b82f6;
+      background: ${Colors.blue};
       border: 3px solid white;
       border-radius: 50%;
       box-shadow: 0 0 0 6px rgba(59,130,246,0.25), 0 2px 8px rgba(0,0,0,0.4);
@@ -95,17 +101,19 @@ function createYouAreHereIcon(L: any) {
   });
 }
 
-function injectDarkThemeCSS() {
-  if (document.getElementById('rr-leaflet-dark-css')) return;
+function injectControlCSS() {
+  if (document.getElementById('rr-leaflet-css')) return;
   const style = document.createElement('style');
-  style.id = 'rr-leaflet-dark-css';
-  style.textContent = DARK_THEME_CSS;
+  style.id = 'rr-leaflet-css';
+  style.textContent = CONTROL_CSS;
   document.head.appendChild(style);
 }
 
 export default function Map({
   listings,
   onMarkerPress,
+  theme,
+  userLocation,
   initialCenter = [-30.0, 135.0],
   initialZoom = 5,
   onReady,
@@ -113,18 +121,13 @@ export default function Map({
 }: MapProps) {
   const mapRef = useRef<any>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const tilesRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
-  const userLocationRef = useRef<{ latitude: number; longitude: number } | null>(null);
   const [leaflet, setLeaflet] = useState<any>(null);
-  const setUserLocation = useStore((s) => s.setUserLocation);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
-
-  const recenter = useCallback(() => {
-    if (!mapRef.current || !userLocationRef.current) return;
-    const { latitude, longitude } = userLocationRef.current;
-    mapRef.current.setView([latitude, longitude], GEOLOCATION_ZOOM, { animate: true });
-  }, []);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   useEffect(() => {
     let mounted = true;
@@ -140,8 +143,7 @@ export default function Map({
         document.head.appendChild(link);
       }
 
-      // Inject dark theme overrides for Leaflet controls
-      injectDarkThemeCSS();
+      injectControlCSS();
 
       if (!mounted || !mapContainerRef.current) return;
       if (mapRef.current) return;
@@ -157,9 +159,11 @@ export default function Map({
         zoomControl: false,
       }).setView(initialCenter, initialZoom);
 
-      // Dark tiles. The screen shows a loading state until they have drawn
-      // (or until the fallback fires, so a slow tile CDN can't hide the map).
-      const tiles = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
+      // Tiles for the theme active at init; theme flips swap the URL in place.
+      // The screen shows a loading state until they have drawn (or until the
+      // fallback fires, so a slow tile CDN can't hide the map).
+      const tiles = L.tileLayer(TILE_URLS[themeRef.current], { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
+      tilesRef.current = tiles;
       let readyFired = false;
       const fireReady = () => {
         if (readyFired || !mounted) return;
@@ -182,47 +186,6 @@ export default function Map({
       // Zoom control — bottom left (the top edge holds the search header)
       L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-      // Geolocate
-      if ('geolocation' in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            if (!mounted) return;
-            const { latitude, longitude } = pos.coords;
-            setUserLocation({ latitude, longitude });
-            userLocationRef.current = { latitude, longitude };
-            // Keep every pin in view alongside the user rather than zooming
-            // to a spot that may have no rooms nearby.
-            if (listings.length > 0) {
-              map.fitBounds(
-                [...listings.map((l) => [l.latitude, l.longitude] as [number, number]), [latitude, longitude]],
-                { padding: [48, 48], maxZoom: GEOLOCATION_ZOOM }
-              );
-            } else {
-              map.setView([latitude, longitude], GEOLOCATION_ZOOM);
-            }
-
-            userMarkerRef.current = L.marker([latitude, longitude], {
-              icon: createYouAreHereIcon(L),
-              interactive: false,
-              zIndexOffset: 1000,
-            }).addTo(map);
-          },
-          () => {},
-          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-        );
-      }
-
-      // Add listing markers
-      listings.forEach((listing) => {
-        const marker = L.marker([listing.latitude, listing.longitude], {
-          icon: createPriceIcon(L, listing.pricePerNight, listing.available),
-        }).addTo(map);
-        if (listing.available) {
-          marker.on('click', () => onMarkerPress(listing));
-        }
-        marker.bindTooltip(listing.name, { direction: 'top', offset: [0, -14] });
-      });
-
       mapRef.current = map;
       setLeaflet(L);
     }
@@ -238,19 +201,48 @@ export default function Map({
     };
   }, []);
 
-  // Fly to a listing chosen from the search box
+  // Swap the tile layer when the theme flips (no reload, no layout change).
+  useEffect(() => {
+    tilesRef.current?.setUrl(TILE_URLS[theme]);
+  }, [theme]);
+
+  // Fly to a requested point (search pick or "near me")
   useEffect(() => {
     if (!mapRef.current || !focus) return;
-    mapRef.current.setView([focus.latitude, focus.longitude], 12, { animate: true });
+    mapRef.current.setView([focus.latitude, focus.longitude], GEOLOCATION_ZOOM, { animate: true });
   }, [focus]);
 
-  // Update listing markers without removing user location dot
+  // Draw/update the you-are-here dot from the REAL fix passed in. No fix, no
+  // dot — the map never pretends to know where the user is.
+  useEffect(() => {
+    if (!mapRef.current || !leaflet) return;
+    if (!userLocation) {
+      if (userMarkerRef.current) {
+        mapRef.current.removeLayer(userMarkerRef.current);
+        userMarkerRef.current = null;
+      }
+      return;
+    }
+    const latLng = [userLocation.latitude, userLocation.longitude];
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLatLng(latLng);
+    } else {
+      userMarkerRef.current = leaflet
+        .marker(latLng, {
+          icon: createYouAreHereIcon(leaflet),
+          interactive: false,
+          zIndexOffset: 1000,
+        })
+        .addTo(mapRef.current);
+    }
+  }, [userLocation, leaflet]);
+
+  // Update listing markers without removing the user location dot
   useEffect(() => {
     if (!mapRef.current || !leaflet) return;
 
     const map = mapRef.current;
 
-    // Only remove listing markers (not the user location marker)
     map.eachLayer((layer: any) => {
       if (layer instanceof leaflet.Marker && layer !== userMarkerRef.current) {
         map.removeLayer(layer);
@@ -273,14 +265,6 @@ export default function Map({
   return (
     <View style={styles.container}>
       <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
-      <Pressable
-        style={({ pressed }) => [styles.recenterButton, pressed && styles.recenterPressed]}
-        onPress={recenter}
-        accessibilityLabel="Center map on my location"
-        accessibilityRole="button"
-      >
-        <Text style={styles.recenterIcon}>◎</Text>
-      </Pressable>
     </View>
   );
 }
@@ -290,31 +274,5 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
     position: 'relative',
-  },
-  recenterButton: {
-    position: 'absolute',
-    bottom: Spacing.lg + 56,
-    right: Spacing.md,
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Colors.bgElevated,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  recenterPressed: {
-    backgroundColor: Colors.bgElevatedHi,
-  },
-  recenterIcon: {
-    color: Colors.accent,
-    fontSize: 22,
-    fontWeight: '700',
   },
 });
