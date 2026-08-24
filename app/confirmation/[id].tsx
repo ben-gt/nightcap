@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useStore, selectMyBooking } from '@/store';
 import { deriveStayStatus, formatLongDate } from '@/lib/stays';
+import { issueDoorCode } from '@/lib/doorCode';
+import { DEMO_CODE_NOTICE, CODE_UNAVAILABLE_NOTICE } from '@/constants/lock';
 import Button from '@/components/ui/Button';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 
@@ -17,14 +19,33 @@ export default function ConfirmationScreen() {
   const router = useRouter();
   const booking = useStore((s) => selectMyBooking(s, id));
   const listing = useStore((s) => s.listings.find((l) => l.id === booking?.listingId));
+  const setBookingCode = useStore((s) => s.setBookingCode);
   const [codeCopied, setCodeCopied] = useState(false);
+  const [codeRetrying, setCodeRetrying] = useState(false);
+  const [codeRetryError, setCodeRetryError] = useState<string | null>(null);
 
   const copyCode = useCallback(async () => {
-    if (!booking) return;
+    if (!booking?.accessCode) return;
     await Clipboard.setStringAsync(booking.accessCode);
     setCodeCopied(true);
     setTimeout(() => setCodeCopied(false), 2500);
   }, [booking]);
+
+  // Issuing failed at reserve time (or hasn't happened yet): ask the lock
+  // service again. Codes only ever come from the server — never made up here.
+  const retryCode = useCallback(async () => {
+    if (!booking || codeRetrying) return;
+    setCodeRetrying(true);
+    setCodeRetryError(null);
+    try {
+      const issued = await issueDoorCode(booking);
+      setBookingCode(booking.id, issued);
+    } catch (e: any) {
+      setCodeRetryError(e?.message ?? 'Could not get a door code. Please try again.');
+    } finally {
+      setCodeRetrying(false);
+    }
+  }, [booking, codeRetrying, setBookingCode]);
 
   const openDirections = useCallback(() => {
     if (!listing) return;
@@ -96,7 +117,7 @@ export default function ConfirmationScreen() {
 
       {/* Door code — the same code (and the same amber-outline styling) the Stays list uses.
           Deliberately not a solid accent slab so it reads as information, not as a second button. */}
-      {!isOver && (
+      {!isOver && booking.accessCode && (
         <Pressable
           onPress={copyCode}
           style={styles.accessCard}
@@ -119,7 +140,33 @@ export default function ConfirmationScreen() {
           <Text style={styles.accessHint}>
             Enter it on the keypad at your door. It works from check-in until check-out, and you can always find it again under Stays.
           </Text>
+          {booking.codeSimulated && (
+            <View style={styles.demoNotice} testID="demo-code-notice">
+              <Ionicons name="flask-outline" size={14} color={Colors.warning} />
+              <Text style={styles.demoNoticeText}>{DEMO_CODE_NOTICE}</Text>
+            </View>
+          )}
         </Pressable>
+      )}
+
+      {/* Issuing failed: say so and offer a retry. The code always comes from
+          the server's lock service — it is never invented or cached here. */}
+      {!isOver && !booking.accessCode && (
+        <View style={styles.codeUnavailableCard} testID="door-code-unavailable">
+          <Text style={styles.accessLabel}>Your door code</Text>
+          <Text style={styles.codeUnavailableText}>
+            {CODE_UNAVAILABLE_NOTICE} We couldn't reach the lock service — your reservation
+            is safe, try again in a moment.
+          </Text>
+          {codeRetryError && <Text style={styles.codeRetryError}>{codeRetryError}</Text>}
+          <Button
+            title={codeRetrying ? 'Getting your code…' : 'Get door code'}
+            onPress={retryCode}
+            loading={codeRetrying}
+            variant="outline"
+            style={{ marginTop: Spacing.sm, alignSelf: 'stretch' }}
+          />
+        </View>
       )}
 
       {isNew && (
@@ -314,6 +361,49 @@ const styles = StyleSheet.create({
     fontSize: FontSize.small,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  // Demo-code notice: shown only while the simulated lock driver issues codes
+  // (booking.codeSimulated). Warning-toned so it cannot be read as decoration.
+  demoNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+    backgroundColor: 'rgba(251,191,36,0.10)',
+  },
+  demoNoticeText: {
+    color: Colors.warning,
+    fontSize: FontSize.small,
+    fontWeight: '600',
+    lineHeight: 18,
+    flexShrink: 1,
+  },
+  codeUnavailableCard: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderStyle: 'dashed',
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.xl,
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  codeUnavailableText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  codeRetryError: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
   },
   directionsButton: {
     marginBottom: Spacing.lg,

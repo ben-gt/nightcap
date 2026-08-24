@@ -63,6 +63,16 @@ services:
       SUPERTOKENS_API_KEY: ${SUPERTOKENS_API_KEY}
       API_DOMAIN: https://nightcap.gnrl.tech
       WEBSITE_DOMAIN: https://nightcap.gnrl.tech
+      # Smart locks (see .env.example). Defaults to the simulated driver;
+      # switching to ttlock without credentials makes the api refuse to start.
+      LOCK_PROVIDER: ${LOCK_PROVIDER:-simulated}
+      LOCK_SIM_SECRET: ${LOCK_SIM_SECRET:-}
+      TTLOCK_CLIENT_ID: ${TTLOCK_CLIENT_ID:-}
+      TTLOCK_CLIENT_SECRET: ${TTLOCK_CLIENT_SECRET:-}
+      TTLOCK_USERNAME: ${TTLOCK_USERNAME:-}
+      TTLOCK_PASSWORD: ${TTLOCK_PASSWORD:-}
+      TTLOCK_API_BASE: ${TTLOCK_API_BASE:-https://euapi.ttlock.com}
+      TTLOCK_HAS_GATEWAY: ${TTLOCK_HAS_GATEWAY:-0}
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3001/api/healthz"]
       interval: 15s

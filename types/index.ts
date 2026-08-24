@@ -112,7 +112,21 @@ export interface Booking {
   /** Amount due at the property on arrival. Nothing is charged in-app. */
   totalPrice: number;
   status: 'pending' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled';
-  accessCode: string;
+  /**
+   * Door code issued by the server's lock service. Absent until issuing
+   * succeeds — the UI must show "not available yet" + retry, never a
+   * client-invented or stale code.
+   */
+  accessCode?: string;
+  /**
+   * True when the code came from the simulated lock driver (no real lock).
+   * Drives the demo-code notice in the UI; a real and a demo code must never
+   * be confusable in data.
+   */
+  codeSimulated?: boolean;
+  /** Hour-rounded validity window reported by the lock service (ISO). */
+  codeStartsAt?: string;
+  codeEndsAt?: string;
   createdAt: string;
 }
 
