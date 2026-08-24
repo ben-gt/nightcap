@@ -7,12 +7,20 @@ const UserRoles = require('supertokens-node/recipe/userroles');
 const UserMetadata = require('supertokens-node/recipe/usermetadata');
 const WebAuthn = require('supertokens-node/recipe/webauthn');
 const { verifySession } = require('supertokens-node/recipe/session/framework/express');
-const { createLockService, lockIdForListing } = require('./lock');
+const {
+  createLockService,
+  createFallbackLockService,
+  derivedLockId,
+  lockIdForListing,
+} = require('./lock');
 
 const PORT = 3001;
 
 // Fails fast (loudly) if LOCK_PROVIDER=ttlock is selected without credentials.
 const lockService = createLockService();
+// Properties without a connected lock (anything a host just listed) get
+// honestly-labelled demo codes from the simulated driver instead of a 404.
+const fallbackLockService = createFallbackLockService();
 console.log(`Lock provider: ${lockService.name}`);
 
 const WEBSITE_DOMAIN = process.env.WEBSITE_DOMAIN || 'https://nightcap.gnrl.tech';
@@ -173,15 +181,25 @@ app.post('/api/stays/:stayId/passcode', express.json(), verifySession(), async (
     return res.status(400).json({ error: 'That stay is too far in the future.' });
   }
 
-  const lockId = lockIdForListing(listingId);
+  let lockId = lockIdForListing(listingId);
+  let service = lockService;
   if (lockId === null) {
-    return res.status(404).json({ error: 'No lock is configured for that listing.' });
+    // No lock is connected at this property. Never dead-end the stay: the
+    // simulated driver issues a code flagged simulated:true, which the client
+    // renders with its demo-code notice. A real provider is never bypassed
+    // for properties that DO have a mapped lock.
+    const propertyId = typeof listingId === 'string' ? listingId.split('-')[0] : '';
+    if (!propertyId) {
+      return res.status(400).json({ error: 'Invalid listing id.' });
+    }
+    lockId = derivedLockId(propertyId);
+    service = fallbackLockService;
   }
 
   try {
     // The stay id seeds the simulated driver's deterministic code, so retrying
     // the same stay always yields the same code.
-    const issued = await lockService.issuePasscode({
+    const issued = await service.issuePasscode({
       lockId,
       startsAt: start,
       endsAt: end,
@@ -195,7 +213,7 @@ app.post('/api/stays/:stayId/passcode', express.json(), verifySession(), async (
     });
   } catch (err) {
     // Never invent a code on failure — report honestly and let the client retry.
-    console.error(`issuePasscode failed (provider=${lockService.name}, lockId=${lockId}):`, err);
+    console.error(`issuePasscode failed (provider=${service.name}, lockId=${lockId}):`, err);
     res.status(502).json({ error: 'Could not issue a door code right now.' });
   }
 });

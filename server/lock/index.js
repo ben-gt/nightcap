@@ -37,6 +37,30 @@ function lockIdForListing(listingId) {
   return PROPERTY_LOCKS[propertyId] ?? null;
 }
 
+/**
+ * Stable numeric lock id for a property with no configured lock (e.g. one a
+ * host just listed). Only ever used with the simulated driver, so the id
+ * merely needs to be deterministic per property.
+ */
+function derivedLockId(propertyId) {
+  let h = 0;
+  for (let i = 0; i < propertyId.length; i++) h = (h * 31 + propertyId.charCodeAt(i)) >>> 0;
+  return 6000000 + (h % 1000000);
+}
+
+/**
+ * Fallback for properties with NO connected lock: always the simulated
+ * driver, so codes for them are marked simulated:true and the client shows
+ * its "Demo code — this property's lock isn't connected yet." notice. This
+ * never masks a real lock: properties WITH a mapped lock keep using the
+ * configured provider.
+ */
+function createFallbackLockService(env = process.env) {
+  const secret =
+    env.LOCK_SIM_SECRET || env.SUPERTOKENS_API_KEY || 'nightcap-dev-simulated-locks';
+  return new SimulatedLockDriver({ secret });
+}
+
 function createLockService(env = process.env) {
   const provider = (env.LOCK_PROVIDER || 'simulated').toLowerCase();
 
@@ -63,4 +87,10 @@ function createLockService(env = process.env) {
   throw new Error(`Unknown LOCK_PROVIDER "${provider}" — use "simulated" or "ttlock".`);
 }
 
-module.exports = { createLockService, lockIdForListing, PROPERTY_LOCKS };
+module.exports = {
+  createLockService,
+  createFallbackLockService,
+  derivedLockId,
+  lockIdForListing,
+  PROPERTY_LOCKS,
+};

@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, Text, Image, Pressable, ScrollView } from 'react-native';
+import { StyleSheet, View, Text, Pressable, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Listing, PropertyType, BookingFormData } from '@/types';
 import { useStore } from '@/store';
 import { issueDoorCode } from '@/lib/doorCode';
+import { listingAvailability, unavailableMessage } from '@/lib/availability';
 import { validateBookingForm, missingFieldsHint, profileBackfill } from '@/lib/bookingForm';
 import { formatDistance } from '@/lib/geo';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import DateSelector from '@/components/DateSelector';
+import ListingImage from '@/components/ListingImage';
 
 interface QuickBookSheetProps {
   listing: Listing;
@@ -63,8 +65,25 @@ export default function QuickBookSheet({ listing, distanceKm, onClose }: QuickBo
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // The same rule the host's closed-dates editor and the store guard use:
+  // dates a host has blocked (or that are booked out) can't be reserved.
+  const properties = useStore((s) => s.properties);
+  const allBookings = useStore((s) => s.bookings);
+  const availability = useMemo(
+    () =>
+      listingAvailability(
+        properties,
+        listing.propertyId,
+        listing.roomTypeId,
+        form.checkIn,
+        form.checkOut,
+        allBookings
+      ),
+    [properties, listing.propertyId, listing.roomTypeId, form.checkIn, form.checkOut, allBookings]
+  );
+
   const allErrors = useMemo(() => validateBookingForm(form), [form]);
-  const isValid = Object.keys(allErrors).length === 0;
+  const isValid = Object.keys(allErrors).length === 0 && availability.available;
   // Saved details show as a summary line; the inputs only unfold when
   // something is missing/invalid or the guest asks to edit.
   const guestDetailsComplete = !allErrors.guestName && !allErrors.guestEmail && !allErrors.guestPhone;
@@ -128,7 +147,7 @@ export default function QuickBookSheet({ listing, distanceKm, onClose }: QuickBo
           accessibilityRole="button"
           accessibilityLabel={`View full details for ${listing.name}`}
         >
-          <Image source={{ uri: listing.images[0] }} style={styles.image} resizeMode="cover" />
+          <ListingImage uri={listing.images[0]} style={styles.image} showLabel />
           <View style={styles.info}>
             <View style={styles.tagRow}>
               <View style={styles.typeTag}>
@@ -243,13 +262,19 @@ export default function QuickBookSheet({ listing, distanceKm, onClose }: QuickBo
               </Text>
             </View>
 
+            {!availability.available && (
+              <Text style={styles.availabilityError} testID="quickbook-unavailable">
+                {unavailableMessage(availability.reason)}
+              </Text>
+            )}
+
             <Button
               title="Reserve — pay at property"
               onPress={() => setStage('confirm')}
               disabled={!isValid}
               size="lg"
             />
-            {!isValid && (
+            {!isValid && availability.available && (
               <Text style={styles.ctaHint} testID="quickbook-hint">
                 {missingFieldsHint(allErrors)}
               </Text>
@@ -486,6 +511,12 @@ const styles = StyleSheet.create({
     color: Colors.textLo,
     fontSize: FontSize.label,
     textAlign: 'center',
+  },
+  availabilityError: {
+    color: Colors.danger,
+    fontSize: FontSize.label,
+    lineHeight: 20,
+    marginBottom: Spacing.xs,
   },
   confirmCard: {
     backgroundColor: Colors.bgElevatedHi,
