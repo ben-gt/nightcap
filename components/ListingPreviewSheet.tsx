@@ -75,14 +75,14 @@ export default function ListingPreviewSheet({
 
       <View style={styles.actions}>
         <Button
-          title="View Details"
+          title="View details"
           onPress={onViewDetails}
           variant="secondary"
           size="md"
           style={styles.actionButton}
         />
         <Button
-          title="Book Now"
+          title="Reserve"
           onPress={onBookNow}
           size="md"
           style={styles.actionButton}

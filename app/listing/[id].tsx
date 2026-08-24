@@ -58,7 +58,13 @@ export default function ListingDetailScreen() {
   if (!listing) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Listing not found.</Text>
+        <Text style={styles.errorText}>We couldn't find that room — it may no longer be listed.</Text>
+        <Button
+          title="Browse all stays"
+          variant="outline"
+          onPress={() => router.replace('/(tabs)/listings')}
+          style={{ alignSelf: 'center', marginTop: Spacing.md }}
+        />
       </View>
     );
   }
@@ -197,7 +203,7 @@ export default function ListingDetailScreen() {
           <View style={styles.accessNote}>
             <Ionicons name="lock-closed-outline" size={16} color={Colors.accent} style={{ marginRight: 8 }} />
             <Text style={styles.accessNoteText}>
-              24/7 digital access — you'll receive a smart lock code after booking.
+              Keypad entry — you get a door code the moment you reserve, and it works from check-in until check-out.
             </Text>
           </View>
 
@@ -218,14 +224,19 @@ export default function ListingDetailScreen() {
 
           {/* ── Host Info ── */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Host</Text>
+            <Text style={styles.sectionTitle}>Your host</Text>
             <View style={styles.hostCard}>
               <View style={styles.hostAvatar}>
-                <Ionicons name="person-circle-outline" size={40} color={Colors.textLo} />
+                <Ionicons name="storefront-outline" size={36} color={Colors.textLo} />
               </View>
               <View style={styles.hostInfo}>
-                <Text style={styles.hostName}>Property Host</Text>
-                <Text style={styles.hostMeta}>Typically responds within 1 hour</Text>
+                <Text style={styles.hostName}>The team at {listing.name}</Text>
+                <Text style={styles.hostMeta}>
+                  {listing.checkInTime === '24/7'
+                    ? 'Check in any time, day or night'
+                    : `Check-in from ${listing.checkInTime}`}
+                  {' · pay at the property'}
+                </Text>
               </View>
             </View>
           </View>
@@ -274,7 +285,7 @@ export default function ListingDetailScreen() {
             styles.footerBookButtonText,
             !listing.available && styles.footerBookButtonTextDisabled,
           ]}>
-            {listing.available ? 'Book Now' : 'Unavailable'}
+            {listing.available ? 'Reserve' : 'Not available'}
           </Text>
         </Pressable>
       </View>

@@ -8,7 +8,10 @@ const TAB_ICON_SIZE = 24;
 
 export default function TabLayout() {
   const user = useStore((s) => s.user);
-  const isVendor = user?.isVendor ?? false;
+  // The Host surface is an internal/partner area: hidden from signed-out
+  // guests entirely. Signed-in accounts can still reach it until roles are
+  // granted server-side, at which point this should become `user?.isVendor`.
+  const showHostTab = !!user;
 
   return (
     <Tabs
@@ -53,7 +56,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="bookings"
         options={{
-          title: 'My Stays',
+          title: 'Stays',
           tabBarIcon: ({ color }) => (
             <Ionicons name="receipt" size={TAB_ICON_SIZE} color={color} />
           ),
@@ -62,12 +65,12 @@ export default function TabLayout() {
       <Tabs.Screen
         name="vendor"
         options={{
-          title: 'Vendor',
+          title: 'Host',
           tabBarIcon: ({ color }) => (
             <Ionicons name="storefront" size={TAB_ICON_SIZE} color={color} />
           ),
-          // TODO: re-enable vendor gating once roles are wired up
-          // href: isVendor ? undefined : null,
+          // `href: null` removes the tab (and its route) for guests.
+          href: showHostTab ? undefined : null,
         }}
       />
       <Tabs.Screen

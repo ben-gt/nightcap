@@ -5,8 +5,6 @@ import {
   Text,
   ScrollView,
   Pressable,
-  Alert,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -15,6 +13,8 @@ import { useStore, selectMyBookings } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { toast } from '@/components/Toast';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 
 function NavRow({
@@ -63,6 +63,7 @@ export default function ProfileScreen() {
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   // ── Signed-out state ──────────────────────────────────────────────
   if (!user) {
@@ -75,11 +76,11 @@ export default function ProfileScreen() {
 
         <Text style={styles.signedOutTitle}>Roadside Rooms</Text>
         <Text style={styles.signedOutCopy}>
-          Save favourites, manage bookings,{'\n'}unlock rooms.
+          Sign in to see your stays, get directions{'\n'}and find your door codes.
         </Text>
 
         <Button
-          title="Sign In"
+          title="Sign in"
           onPress={login}
           loading={isLoading}
           size="lg"
@@ -118,15 +119,10 @@ export default function ProfileScreen() {
     setEditing(false);
   }
 
-  function confirmAction(title: string, message: string, onConfirm: () => void) {
-    if (Platform.OS === 'web') {
-      if (window.confirm(`${title}\n${message}`)) onConfirm();
-    } else {
-      Alert.alert(title, message, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Confirm', onPress: onConfirm },
-      ]);
-    }
+  async function handleSignOut() {
+    setConfirmSignOut(false);
+    await logout();
+    toast.show('Signed out', 'See you on the road. Sign back in any time to see your stays.', 'info');
   }
 
   // ── Signed-in state ───────────────────────────────────────────────
@@ -162,7 +158,7 @@ export default function ProfileScreen() {
       {/* Account details */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Account Details</Text>
+          <Text style={styles.sectionTitle}>Account details</Text>
           {!editing && (
             <Pressable onPress={() => setEditing(true)}>
               <Text style={styles.editLink}>Edit</Text>
@@ -172,7 +168,7 @@ export default function ProfileScreen() {
 
         {editing ? (
           <View style={styles.card}>
-            <Input label="Full Name" value={name} onChangeText={setName} autoCapitalize="words" />
+            <Input label="Full name" value={name} onChangeText={setName} autoCapitalize="words" />
             <Input
               label="Email"
               value={email}
@@ -201,7 +197,7 @@ export default function ProfileScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{myBookingsCount}</Text>
-            <Text style={styles.statLabel}>Bookings</Text>
+            <Text style={styles.statLabel}>{myBookingsCount === 1 ? 'Stay' : 'Stays'}</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{signInMethod}</Text>
@@ -213,29 +209,12 @@ export default function ProfileScreen() {
       {/* Navigation rows */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Settings</Text>
+        {/* Only rows that lead somewhere: "coming soon" dead ends were removed. */}
         <View style={styles.navCard}>
           <NavRow
-            icon="heart-outline"
-            label="Saved places"
-            onPress={() =>
-              confirmAction('Saved Places', 'Saved places coming soon.', () => {})
-            }
-          />
-          <View style={styles.navDivider} />
-          <NavRow
-            icon="notifications-outline"
-            label="Notifications"
-            onPress={() =>
-              confirmAction('Notifications', 'Notification settings coming soon.', () => {})
-            }
-          />
-          <View style={styles.navDivider} />
-          <NavRow
-            icon="help-circle-outline"
-            label="Help"
-            onPress={() =>
-              confirmAction('Help', 'Help centre coming soon.', () => {})
-            }
+            icon="receipt-outline"
+            label="Your stays"
+            onPress={() => router.push('/(tabs)/bookings')}
           />
           <View style={styles.navDivider} />
           <NavRow
@@ -254,12 +233,21 @@ export default function ProfileScreen() {
             icon="log-out-outline"
             label="Sign out"
             danger
-            onPress={() =>
-              confirmAction('Sign Out', 'Are you sure you want to sign out?', logout)
-            }
+            onPress={() => setConfirmSignOut(true)}
           />
         </View>
       </View>
+
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sign out of Roadside Rooms?"
+        message="Your stays and door codes stay on this device, but you'll need to sign in again to see them."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        destructive
+        onConfirm={handleSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
 
       {/* Bottom spacer */}
       <View style={{ height: Spacing.xxl }} />

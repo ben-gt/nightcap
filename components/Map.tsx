@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 import { Listing } from '@/types';
@@ -7,11 +8,16 @@ interface MapProps {
   onMarkerPress: (listing: Listing) => void;
   initialCenter?: [number, number];
   initialZoom?: number;
+  onReady?: () => void;
+  focus?: { latitude: number; longitude: number; nonce: number } | null;
 }
 
 // Native fallback — Leaflet is web-only.
 // For native, swap this with react-native-maps.
-export default function Map({ listings, onMarkerPress }: MapProps) {
+export default function Map({ listings, onMarkerPress, onReady }: MapProps) {
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
   return (
     <View style={styles.container}>
       <Text style={styles.text}>

@@ -45,7 +45,7 @@ export default function VendorScreen() {
             <View style={styles.statsGrid}>
               <StatCard value={String(stats.total)} label="Properties" />
               <StatCard value={String(stats.available)} label="Available" />
-              <StatCard value={String(stats.activeBookings)} label="Active Stays" />
+              <StatCard value={String(stats.activeBookings)} label="Active stays" />
               <StatCard value={`$${stats.revenue}`} label="Booked value" color={Colors.success} />
             </View>
 
@@ -59,7 +59,7 @@ export default function VendorScreen() {
                 style={{ flex: 1 }}
               />
               <Button
-                title="All Bookings"
+                title="All stays"
                 variant="secondary"
                 size="sm"
                 onPress={() => router.push('/admin/bookings')}
@@ -67,7 +67,7 @@ export default function VendorScreen() {
               />
             </View>
 
-            <Text style={styles.sectionTitle}>Your Listings</Text>
+            <Text style={styles.sectionTitle}>Your listings</Text>
           </>
         }
         renderItem={({ item }) => (
@@ -109,7 +109,7 @@ export default function VendorScreen() {
           <View style={styles.emptyState}>
             <Ionicons name="storefront-outline" size={48} color={Colors.textMuted} />
             <Text style={styles.emptyTitle}>No listings yet</Text>
-            <Text style={styles.emptySubtitle}>Add your first property to start accepting bookings.</Text>
+            <Text style={styles.emptySubtitle}>Add your first property to start taking reservations.</Text>
             <Button
               title="Add Listing"
               onPress={() => router.push('/admin/listings/new')}

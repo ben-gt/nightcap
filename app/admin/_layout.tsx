@@ -13,11 +13,11 @@ export default function AdminLayout() {
           contentStyle: { backgroundColor: Colors.background },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Admin Dashboard' }} />
+        <Stack.Screen name="index" options={{ title: 'Host dashboard' }} />
         <Stack.Screen name="listings/index" options={{ title: 'Manage Listings' }} />
         <Stack.Screen name="listings/[id]" options={{ title: 'Edit Listing' }} />
         <Stack.Screen name="listings/new" options={{ title: 'New Listing' }} />
-        <Stack.Screen name="bookings" options={{ title: 'All Bookings' }} />
+        <Stack.Screen name="bookings" options={{ title: 'All stays' }} />
       </Stack>
     </AuthGate>
   );

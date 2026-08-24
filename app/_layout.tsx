@@ -8,6 +8,7 @@ import { TamaguiProvider, Theme } from 'tamagui';
 import config from '../tamagui.config';
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/contexts/auth';
+import ToastHost from '@/components/Toast';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -51,12 +52,14 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="login" options={{ title: 'Sign In' }} />
               <Stack.Screen name="listing/[id]" options={{ title: 'Details' }} />
-              <Stack.Screen name="booking/[id]" options={{ title: 'Book' }} />
-              <Stack.Screen name="confirmation/[id]" options={{ title: 'Confirmed', headerBackVisible: false }} />
+              <Stack.Screen name="booking/[id]" options={{ title: 'Reserve a room' }} />
+              {/* Back affordance is decided per-instance inside the screen: none right after reserving. */}
+              <Stack.Screen name="confirmation/[id]" options={{ title: 'Your stay' }} />
               <Stack.Screen name="terms" options={{ title: 'Terms of Service' }} />
               <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
               <Stack.Screen name="admin" options={{ headerShown: false }} />
             </Stack>
+            <ToastHost />
           </AuthProvider>
         </Theme>
       </TamaguiProvider>

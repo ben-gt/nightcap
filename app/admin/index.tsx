@@ -21,7 +21,7 @@ export default function AdminDashboardScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.greeting}>Roadside Rooms Admin</Text>
+      <Text style={styles.greeting}>Roadside Rooms Host</Text>
 
       <View style={styles.statsGrid}>
         <View style={styles.statCard}>
@@ -34,7 +34,7 @@ export default function AdminDashboardScreen() {
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>{stats.activeBookings}</Text>
-          <Text style={styles.statLabel}>Active Stays</Text>
+          <Text style={styles.statLabel}>Active stays</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={[styles.statValue, { color: Colors.success }]}>${stats.revenue}</Text>
@@ -52,8 +52,8 @@ export default function AdminDashboardScreen() {
       />
       <AdminMenuItem
         icon="receipt-outline"
-        label="Bookings"
-        subtitle={`${stats.totalBookings} total bookings`}
+        label="Stays"
+        subtitle={`${stats.totalBookings} stays in total`}
         onPress={() => router.push('/admin/bookings')}
       />
       <AdminMenuItem

@@ -10,6 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import ListingCard from '@/components/ListingCard';
 import { useStore } from '@/store';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
@@ -33,9 +34,9 @@ function distanceKm(
 type SortOption = 'distance' | 'price-asc' | 'price-desc';
 
 const sortLabels: Record<SortOption, string> = {
-  distance: 'Nearest',
-  'price-asc': 'Price: Low',
-  'price-desc': 'Price: High',
+  distance: 'Nearest first',
+  'price-asc': 'Price: low to high',
+  'price-desc': 'Price: high to low',
 };
 
 const typeLabels: Record<PropertyType, string> = {
@@ -88,6 +89,10 @@ export default function ListingsScreen() {
     [userLocation],
   );
 
+  // "Nearest first" needs a location; until we have one the effective sort
+  // falls back to price so a chip is always visibly selected.
+  const effectiveSort: SortOption = sort === 'distance' && !userLocation ? 'price-asc' : sort;
+
   const results = useMemo(() => {
     let filtered = listings;
 
@@ -111,7 +116,7 @@ export default function ListingsScreen() {
 
     // Sort
     const sorted = [...filtered];
-    switch (sort) {
+    switch (effectiveSort) {
       case 'distance':
         if (userLocation) {
           sorted.sort(
@@ -130,7 +135,7 @@ export default function ListingsScreen() {
     }
 
     return sorted;
-  }, [listings, search, selectedTypes, availableOnly, sort, userLocation]);
+  }, [listings, search, selectedTypes, availableOnly, effectiveSort, userLocation]);
 
   const hasActiveFilters = search.trim() || selectedTypes.size > 0 || availableOnly;
 
@@ -140,7 +145,7 @@ export default function ListingsScreen() {
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by name or address..."
+          placeholder="Search by name, town or highway"
           placeholderTextColor={Colors.textLo}
           value={search}
           onChangeText={setSearch}
@@ -162,13 +167,18 @@ export default function ListingsScreen() {
         >
           {(Object.keys(sortLabels) as SortOption[]).map((key) => {
             if (key === 'distance' && !userLocation) return null;
-            const active = sort === key;
+            const active = effectiveSort === key;
             return (
               <Pressable
                 key={key}
                 style={[styles.chip, active && styles.chipActive]}
                 onPress={() => setSort(key)}
+                accessibilityState={{ selected: active }}
+                testID={`sort-${key}${active ? '-active' : ''}`}
               >
+                {active && (
+                  <Ionicons name="checkmark" size={14} color={Colors.accent} style={styles.chipCheck} />
+                )}
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
                   {sortLabels[key]}
                 </Text>
@@ -186,7 +196,11 @@ export default function ListingsScreen() {
                 key={type}
                 style={[styles.chip, active && styles.chipActive]}
                 onPress={() => toggleType(type)}
+                accessibilityState={{ selected: active }}
               >
+                {active && (
+                  <Ionicons name="checkmark" size={14} color={Colors.accent} style={styles.chipCheck} />
+                )}
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
                   {typeLabels[type]}
                 </Text>
@@ -200,9 +214,13 @@ export default function ListingsScreen() {
           <Pressable
             style={[styles.chip, availableOnly && styles.chipActive]}
             onPress={() => setAvailableOnly((v) => !v)}
+            accessibilityState={{ selected: availableOnly }}
           >
+            {availableOnly && (
+              <Ionicons name="checkmark" size={14} color={Colors.accent} style={styles.chipCheck} />
+            )}
             <Text style={[styles.chipText, availableOnly && styles.chipTextActive]}>
-              Available
+              Available only
             </Text>
           </Pressable>
         </ScrollView>
@@ -231,7 +249,7 @@ export default function ListingsScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            {hasActiveFilters ? 'No listings match your filters.' : 'No listings available.'}
+            {hasActiveFilters ? 'Nothing matches those filters. Try clearing one.' : 'No stays listed yet — check back soon.'}
           </Text>
         }
       />
@@ -287,6 +305,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.bgElevatedHi,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -297,6 +317,9 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: Colors.accentMuted,
     borderColor: Colors.accent,
+  },
+  chipCheck: {
+    marginRight: 4,
   },
   chipText: {
     color: Colors.textMid,
