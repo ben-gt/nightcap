@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View, Text, Pressable, Image } from 'react-native';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Listing, PropertyType } from '@/types';
@@ -24,32 +23,19 @@ function formatDistance(km: number): string {
 }
 
 export default function ListingCard({ listing, onPress, compact, distanceKm }: ListingCardProps) {
-  const [saved, setSaved] = useState(false);
-
   return (
     <Pressable
       style={({ pressed }) => [styles.card, compact && styles.cardCompact, pressed && styles.pressed]}
       onPress={onPress}
     >
-      {/* Hero image with heart/bookmark overlay */}
+      {/* Hero image. (The old "save" heart was removed: there is no saved-places
+          feature yet, so it silently discarded every tap.) */}
       <View style={styles.imageWrapper}>
         <Image
           source={{ uri: listing.images[0] }}
           style={compact ? styles.imageCompact : styles.image}
           resizeMode="cover"
         />
-        <Pressable
-          style={styles.heartButton}
-          onPress={(e) => {
-            e.stopPropagation?.();
-            setSaved((v) => !v);
-          }}
-          hitSlop={8}
-        >
-          <Text style={[styles.heartIcon, saved && styles.heartIconSaved]}>
-            {saved ? '♥' : '♡'}
-          </Text>
-        </Pressable>
       </View>
 
       <View style={styles.content}>
@@ -60,7 +46,7 @@ export default function ListingCard({ listing, onPress, compact, distanceKm }: L
           </View>
           {!listing.available && (
             <View style={[styles.typeTag, styles.unavailableTag]}>
-              <Text style={[styles.typeText, styles.unavailableText]}>Unavailable</Text>
+              <Text style={[styles.typeText, styles.unavailableText]}>Not available</Text>
             </View>
           )}
         </View>
@@ -138,25 +124,6 @@ const styles = StyleSheet.create({
   imageCompact: {
     width: 120,
     height: '100%',
-  },
-  heartButton: {
-    position: 'absolute',
-    top: Spacing.sm,
-    right: Spacing.sm,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartIcon: {
-    fontSize: 20,
-    color: Colors.textHi,
-    lineHeight: 24,
-  },
-  heartIconSaved: {
-    color: Colors.danger,
   },
   content: {
     padding: Spacing.md,

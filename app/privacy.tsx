@@ -26,7 +26,7 @@ export default function PrivacyScreen() {
           body: 'To be completed: to sign you in, to pass your reservation to the property, and to comply with short-stay regulations. Who it is shared with and for how long it is kept.',
         },
         {
-          heading: 'Bookings and cancellation',
+          heading: 'Stays and cancellation',
           body: 'To be completed: what reservation data the property receives and what happens to it if you cancel.',
         },
         {

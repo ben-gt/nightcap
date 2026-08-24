@@ -35,9 +35,14 @@ interface MapProps {
   onMarkerPress: (listing: Listing) => void;
   initialCenter?: [number, number];
   initialZoom?: number;
+  /** Fired once the first map tiles have rendered (or after a fallback timeout). */
+  onReady?: () => void;
+  /** Fly to a listing; `nonce` lets the same listing be re-focused. */
+  focus?: { latitude: number; longitude: number; nonce: number } | null;
 }
 
 const GEOLOCATION_ZOOM = 9;
+const READY_FALLBACK_MS = 6000;
 
 function createPriceIcon(L: any, price: number, available: boolean) {
   const bg = available ? Colors.bgElevated : Colors.bgElevated;
@@ -97,6 +102,8 @@ export default function Map({
   onMarkerPress,
   initialCenter = [-30.0, 135.0],
   initialZoom = 5,
+  onReady,
+  focus,
 }: MapProps) {
   const mapRef = useRef<any>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -104,6 +111,8 @@ export default function Map({
   const userLocationRef = useRef<{ latitude: number; longitude: number } | null>(null);
   const [leaflet, setLeaflet] = useState<any>(null);
   const setUserLocation = useStore((s) => s.setUserLocation);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   const recenter = useCallback(() => {
     if (!mapRef.current || !userLocationRef.current) return;
@@ -142,11 +151,30 @@ export default function Map({
         zoomControl: false,
       }).setView(initialCenter, initialZoom);
 
-      // Dark tiles
-      L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
+      // Dark tiles. The screen shows a loading state until they have drawn
+      // (or until the fallback fires, so a slow tile CDN can't hide the map).
+      const tiles = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
+      let readyFired = false;
+      const fireReady = () => {
+        if (readyFired || !mounted) return;
+        readyFired = true;
+        onReadyRef.current?.();
+      };
+      tiles.once('load', fireReady);
+      setTimeout(fireReady, READY_FALLBACK_MS);
 
-      // Zoom control — top right
-      L.control.zoom({ position: 'topright' }).addTo(map);
+      // Open showing every pin rather than a fixed country-level view.
+      if (listings.length > 1) {
+        map.fitBounds(
+          listings.map((l) => [l.latitude, l.longitude] as [number, number]),
+          { padding: [48, 48], maxZoom: 9 }
+        );
+      } else if (listings.length === 1) {
+        map.setView([listings[0].latitude, listings[0].longitude], 9);
+      }
+
+      // Zoom control — bottom left (the top edge holds the search header)
+      L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
       // Geolocate
       if ('geolocation' in navigator) {
@@ -156,7 +184,16 @@ export default function Map({
             const { latitude, longitude } = pos.coords;
             setUserLocation({ latitude, longitude });
             userLocationRef.current = { latitude, longitude };
-            map.setView([latitude, longitude], GEOLOCATION_ZOOM);
+            // Keep every pin in view alongside the user rather than zooming
+            // to a spot that may have no rooms nearby.
+            if (listings.length > 0) {
+              map.fitBounds(
+                [...listings.map((l) => [l.latitude, l.longitude] as [number, number]), [latitude, longitude]],
+                { padding: [48, 48], maxZoom: GEOLOCATION_ZOOM }
+              );
+            } else {
+              map.setView([latitude, longitude], GEOLOCATION_ZOOM);
+            }
 
             userMarkerRef.current = L.marker([latitude, longitude], {
               icon: createYouAreHereIcon(L),
@@ -194,6 +231,12 @@ export default function Map({
       }
     };
   }, []);
+
+  // Fly to a listing chosen from the search box
+  useEffect(() => {
+    if (!mapRef.current || !focus) return;
+    mapRef.current.setView([focus.latitude, focus.longitude], 12, { animate: true });
+  }, [focus]);
 
   // Update listing markers without removing user location dot
   useEffect(() => {
@@ -244,7 +287,7 @@ const styles = StyleSheet.create({
   },
   recenterButton: {
     position: 'absolute',
-    bottom: Spacing.lg,
+    bottom: Spacing.lg + 56,
     right: Spacing.md,
     width: 44,
     height: 44,

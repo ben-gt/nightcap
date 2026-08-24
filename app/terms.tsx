@@ -18,8 +18,8 @@ export default function TermsScreen() {
           body: 'To be completed: Roadside Rooms lets travellers find roadside accommodation and reserve a room. Reservations are made with the property; payment is made to the property on arrival.',
         },
         {
-          heading: 'Bookings and cancellation',
-          body: 'To be completed: how a reservation is confirmed, what the smart-lock code covers, check-in and check-out times, and how and when a reservation can be cancelled.',
+          heading: 'Stays and cancellation',
+          body: 'To be completed: how a reservation is confirmed, what the door code covers, check-in and check-out times, and how and when a reservation can be cancelled.',
         },
         {
           heading: 'Your responsibilities',

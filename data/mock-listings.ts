@@ -4,9 +4,9 @@ export const mockProperties: Property[] = [
   {
     id: 'p1',
     vendorId: 'v1',
-    name: 'Highway Rest Stop',
+    name: 'Pacific Highway Motor Inn',
     description:
-      'Classic roadside accommodation on the Pacific Highway. Clean rooms, secure parking, and 24/7 check-in for travellers on the move.',
+      'A no-nonsense motor inn just off the Pacific Highway at Byron Bay. Quiet rooms set back from the road, secure parking for cars and rigs, and keypad check-in at any hour.',
     type: 'motel',
     address: '123 Pacific Highway, Byron Bay NSW 2481',
     latitude: -28.6474,
@@ -23,7 +23,8 @@ export const mockProperties: Property[] = [
       {
         id: 'rt1',
         name: 'Standard Room',
-        description: 'Simple, clean room with the essentials.',
+        description:
+          'A quiet queen room with its own ensuite, fresh linen and fast Wi-Fi — everything you need for a solid night before an early start.',
         basePrice: 75,
         beds: '1 Queen',
         maxGuests: 2,
@@ -104,7 +105,8 @@ export const mockProperties: Property[] = [
       {
         id: 'rt4',
         name: 'Sleep Pod',
-        description: 'Compact pod with everything you need for a few hours rest.',
+        description:
+          'A compact, sound-dampened pod with a double bed, air-con and USB charging — built for a few solid hours of sleep between legs.',
         basePrice: 55,
         beds: '1 Double',
         maxGuests: 1,
@@ -161,7 +163,8 @@ export const mockProperties: Property[] = [
       {
         id: 'rt6',
         name: 'Standard Room',
-        description: 'No-fuss room with everything you need.',
+        description:
+          'A cool, dark queen room with air-con, an ensuite and reliable Wi-Fi — a proper rest after a long day on the Stuart Highway.',
         basePrice: 85,
         beds: '1 Queen',
         maxGuests: 2,
