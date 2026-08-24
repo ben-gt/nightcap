@@ -1,14 +1,19 @@
 import { useState, useCallback } from 'react';
 import { StyleSheet, View, Text, ScrollView, Pressable, Platform, Linking } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useStore, selectMyBooking } from '@/store';
+import { deriveStayStatus, formatLongDate } from '@/lib/stays';
 import Button from '@/components/ui/Button';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 
 export default function ConfirmationScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `new=1` is set only by the reserve flow. In that mode the screen is
+  // terminal: no back arrow (going "back" to the form invites a double
+  // reservation) and a primary "View in your stays" action instead.
+  const { id, new: isNewParam } = useLocalSearchParams<{ id: string; new?: string }>();
+  const isNew = isNewParam === '1';
   const router = useRouter();
   const booking = useStore((s) => selectMyBooking(s, id));
   const listing = useStore((s) => s.listings.find((l) => l.id === booking?.listingId));
@@ -34,95 +39,156 @@ export default function ConfirmationScreen() {
   if (!booking || !listing) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Booking not found.</Text>
+        <Stack.Screen options={{ title: 'Your stay' }} />
+        <View style={styles.notFound}>
+          <Ionicons name="help-circle-outline" size={40} color={Colors.textLo} />
+          <Text style={styles.notFoundTitle}>We couldn't find that stay</Text>
+          <Text style={styles.errorText}>
+            It may belong to a different account. Check you're signed in with the phone number or passkey you reserved with.
+          </Text>
+          <Button
+            title="Go to your stays"
+            variant="outline"
+            onPress={() => router.replace('/(tabs)/bookings')}
+            style={{ marginTop: Spacing.lg }}
+          />
+        </View>
       </View>
     );
   }
 
+  const status = deriveStayStatus(booking);
+  const isOver = status.key === 'completed' || status.key === 'cancelled';
+  const heading = isNew
+    ? 'Stay confirmed'
+    : status.key === 'completed'
+      ? 'Stay completed'
+      : status.key === 'cancelled'
+        ? 'Stay cancelled'
+        : 'Your stay';
+  const subheading = isNew
+    ? `Your room at ${listing.name} is reserved. Pay when you arrive.`
+    : status.detail;
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Success banner */}
-      <View style={styles.successBanner}>
-        <View style={styles.checkCircle}>
-          <Ionicons name="checkmark" size={32} color={Colors.white} />
+      <Stack.Screen
+        options={{
+          title: isNew ? 'Confirmed' : 'Stay details',
+          headerBackVisible: !isNew,
+          headerLeft: isNew ? () => null : undefined,
+          gestureEnabled: !isNew,
+        }}
+      />
+
+      {/* Status banner */}
+      <View style={styles.successBanner} testID={isNew ? 'confirmation-new' : 'confirmation-detail'}>
+        <View style={[styles.checkCircle, isOver && styles.checkCircleMuted]}>
+          <Ionicons
+            name={status.key === 'cancelled' ? 'close' : 'checkmark'}
+            size={32}
+            color={Colors.white}
+          />
         </View>
-        <Text style={styles.successTitle}>Booking Confirmed</Text>
-        <Text style={styles.successSubtitle}>You're all set with Roadside Rooms.</Text>
+        <Text style={styles.successTitle}>{heading}</Text>
+        <Text style={styles.successSubtitle}>{subheading}</Text>
       </View>
 
-      {/* Access code card */}
-      <Pressable onPress={copyCode} style={styles.accessCard}>
-        <Text style={styles.accessLabel}>Your Smart Lock Code</Text>
-        <Text style={styles.accessCode}>{booking.accessCode}</Text>
-        <View style={styles.copyRow}>
-          <Ionicons
-            name={codeCopied ? 'checkmark-circle' : 'copy-outline'}
-            size={16}
-            color="rgba(11,18,32,0.7)"
-          />
-          <Text style={styles.copyText}>
-            {codeCopied ? 'Copied!' : 'Tap to copy code'}
+      {/* Door code — the same code the Stays list shows */}
+      {!isOver && (
+        <Pressable onPress={copyCode} style={styles.accessCard} testID="door-code-card">
+          <Text style={styles.accessLabel}>Your door code</Text>
+          <Text style={styles.accessCode}>{booking.accessCode}</Text>
+          <View style={styles.copyRow}>
+            <Ionicons
+              name={codeCopied ? 'checkmark-circle' : 'copy-outline'}
+              size={16}
+              color="rgba(11,18,32,0.7)"
+            />
+            <Text style={styles.copyText}>
+              {codeCopied ? 'Copied' : 'Tap to copy'}
+            </Text>
+          </View>
+          <Text style={styles.accessHint}>
+            Enter it on the keypad at your door. It works from check-in until check-out, and you can always find it again under Stays.
           </Text>
-        </View>
-        <Text style={styles.accessHint}>
-          Use this code to unlock your door on arrival. Active from check-in until check-out.
-        </Text>
-      </Pressable>
+        </Pressable>
+      )}
 
-      {/* Get Directions — primary action */}
-      <Button
-        title="Get Directions"
-        onPress={openDirections}
-        size="lg"
-        style={styles.directionsButton}
-      />
+      {isNew && (
+        <Button
+          title="View in your stays"
+          onPress={() => router.replace('/(tabs)/bookings')}
+          size="lg"
+          style={styles.directionsButton}
+        />
+      )}
+
+      {!isOver && (
+        <Button
+          title="Get directions"
+          onPress={openDirections}
+          variant={isNew ? 'outline' : 'primary'}
+          size="lg"
+          style={styles.directionsButton}
+        />
+      )}
 
       {/* Stay details */}
       <View style={styles.detailsCard}>
-        <Text style={styles.cardTitle}>Stay Details</Text>
+        <Text style={styles.cardTitle}>Stay details</Text>
         <DetailRow label="Property" value={listing.name} />
         <DetailRow label="Address" value={listing.address} />
-        <DetailRow label="Check-in" value={formatDate(booking.checkIn)} />
-        <DetailRow label="Check-out" value={formatDate(booking.checkOut)} />
+        <DetailRow label="Check-in" value={formatLongDate(booking.checkIn)} />
+        <DetailRow label="Check-out" value={formatLongDate(booking.checkOut)} />
+        <DetailRow label="Status" value={status.label} />
         <View style={styles.divider} />
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Total due at property</Text>
+          <Text style={styles.detailLabel}>{isOver ? 'Total' : 'Total due at property'}</Text>
           <Text style={styles.totalValue}>${booking.totalPrice} AUD</Text>
         </View>
-        <Text style={styles.payAtPropertyNote}>
-          Pay the property directly when you arrive. Nothing has been charged.
-        </Text>
+        {!isOver && (
+          <Text style={styles.payAtPropertyNote}>
+            Pay the property directly when you arrive. Nothing has been charged.
+          </Text>
+        )}
       </View>
 
       {/* Guest details */}
       <View style={styles.detailsCard}>
-        <Text style={styles.cardTitle}>Guest Details</Text>
+        <Text style={styles.cardTitle}>Guest details</Text>
         <DetailRow label="Name" value={booking.guestName} />
         <DetailRow label="Email" value={booking.guestEmail} />
         <DetailRow label="Phone" value={booking.guestPhone} />
       </View>
 
       {/* ID notice */}
-      <View style={styles.idNote}>
-        <Ionicons name="shield-checkmark-outline" size={16} color={Colors.warning} style={{ marginRight: 8 }} />
-        <Text style={styles.idNoteText}>
-          Please have a valid photo ID ready upon check-in to comply with local short-stay regulations.
-        </Text>
-      </View>
+      {!isOver && (
+        <View style={styles.idNote}>
+          <Ionicons name="shield-checkmark-outline" size={16} color={Colors.warning} style={{ marginRight: 8 }} />
+          <Text style={styles.idNoteText}>
+            Have a valid photo ID ready at check-in — local short-stay rules require it.
+          </Text>
+        </View>
+      )}
 
-      <Button
-        title="Back to Explore"
-        onPress={() => router.replace('/')}
-        variant="outline"
-        size="lg"
-      />
+      {isNew ? (
+        <Button
+          title="Back to Explore"
+          onPress={() => router.replace('/')}
+          variant="ghost"
+          size="lg"
+        />
+      ) : (
+        <Button
+          title="Back to your stays"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/bookings'))}
+          variant="outline"
+          size="lg"
+        />
+      )}
     </ScrollView>
   );
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
@@ -147,7 +213,23 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: FontSize.md,
     textAlign: 'center',
-    marginTop: Spacing.xxl,
+    lineHeight: 24,
+  },
+  notFound: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  notFoundTitle: {
+    color: Colors.text,
+    fontSize: FontSize.h1,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  checkCircleMuted: {
+    backgroundColor: Colors.textLo,
   },
   successBanner: {
     alignItems: 'center',

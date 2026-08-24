@@ -9,36 +9,46 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore, selectMyBookings } from '@/store';
 import AuthGate from '@/components/AuthGate';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { Booking, Listing } from '@/types';
+import {
+  StayPhase,
+  StayStatusKey,
+  deriveStayStatus,
+  nightCount,
+  startOfToday,
+  stayPhase,
+  toLocalDate,
+} from '@/lib/stays';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-type BookingCategory = 'Current' | 'Upcoming' | 'Past';
+const SECTION_TITLES: Record<StayPhase, string> = {
+  current: 'Now',
+  upcoming: 'Upcoming',
+  past: 'Past',
+};
 
-const statusColors: Record<string, string> = {
+const statusColors: Record<StayStatusKey, string> = {
+  'check-in-today': Colors.accent,
+  staying: Colors.accent,
+  'check-out-today': Colors.accent,
+  upcoming: Colors.success,
   pending: Colors.warning,
-  confirmed: Colors.success,
-  'checked-in': Colors.accent,
   completed: Colors.textLo,
   cancelled: Colors.danger,
 };
 
 /** Dark text for bright badge backgrounds, light text for dark badges. */
 function badgeTextColor(bg: string): string {
-  // completed badge uses textLo which is dark-ish, so use light text
   if (bg === Colors.textLo) return Colors.textHi;
-  // all other bright badges get dark text for readability
   return Colors.bg;
-}
-
-function toLocalDate(dateStr: string): Date {
-  return new Date(dateStr + 'T00:00:00');
 }
 
 function formatDate(dateStr: string): {
@@ -53,25 +63,8 @@ function formatDate(dateStr: string): {
   return { weekday, day, month };
 }
 
-function nightCount(checkIn: string, checkOut: string): number {
-  const a = toLocalDate(checkIn);
-  const b = toLocalDate(checkOut);
-  return Math.max(
-    1,
-    Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24)),
-  );
-}
-
-function categorize(booking: Booking, today: Date): BookingCategory {
-  const checkIn = toLocalDate(booking.checkIn);
-  const checkOut = toLocalDate(booking.checkOut);
-  if (checkIn <= today && today <= checkOut) return 'Current';
-  if (checkIn > today) return 'Upcoming';
-  return 'Past';
-}
-
 function openDirections(listing: Listing) {
-  const url = `https://maps.apple.com/?daddr=${listing.latitude},${listing.longitude}`;
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}`;
   Linking.openURL(url);
 }
 
@@ -87,10 +80,14 @@ function friendlyType(type: string): string {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function BookingsScreen() {
-  // Bookings belong to an account, so there is nothing to show while signed out.
+export default function StaysScreen() {
+  // Stays belong to an account, so there is nothing to show while signed out.
   return (
-    <AuthGate>
+    <AuthGate
+      icon="bed"
+      title="Sign in to see your stays"
+      message="Your reservations, directions and door codes live here. Sign in with your phone or a passkey and they'll be waiting."
+    >
       <MyStays />
     </AuthGate>
   );
@@ -103,33 +100,32 @@ function MyStays() {
   const listings = useStore((s) => s.listings);
 
   const sections = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = startOfToday();
 
-    const buckets: Record<BookingCategory, Booking[]> = {
-      Current: [],
-      Upcoming: [],
-      Past: [],
+    const buckets: Record<StayPhase, Booking[]> = {
+      current: [],
+      upcoming: [],
+      past: [],
     };
 
     for (const b of bookings) {
-      buckets[categorize(b, today)].push(b);
+      buckets[stayPhase(b, today)].push(b);
     }
 
     // Sort upcoming by soonest first, past by most recent first
-    buckets.Upcoming.sort(
+    buckets.upcoming.sort(
       (a, b) =>
         toLocalDate(a.checkIn).getTime() - toLocalDate(b.checkIn).getTime(),
     );
-    buckets.Past.sort(
+    buckets.past.sort(
       (a, b) =>
         toLocalDate(b.checkOut).getTime() - toLocalDate(a.checkOut).getTime(),
     );
 
-    const order: BookingCategory[] = ['Current', 'Upcoming', 'Past'];
+    const order: StayPhase[] = ['current', 'upcoming', 'past'];
     return order
       .filter((key) => buckets[key].length > 0)
-      .map((key) => ({ title: key, data: buckets[key] }));
+      .map((key) => ({ title: SECTION_TITLES[key], phase: key, data: buckets[key] }));
   }, [bookings]);
 
   // -----------------------------------------------------------------------
@@ -141,16 +137,16 @@ function MyStays() {
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>No stays yet</Text>
           <Text style={styles.emptyText}>
-            Find your first room and hit the road.
+            Reserve a room and it will show up here with directions and your door code.
           </Text>
           <Pressable
             style={({ pressed }) => [
               styles.emptyCta,
               pressed && styles.emptyCtaPressed,
             ]}
-            onPress={() => router.push('/(tabs)')}
+            onPress={() => router.push('/(tabs)/listings')}
           >
-            <Text style={styles.emptyCtaText}>Explore</Text>
+            <Text style={styles.emptyCtaText}>Browse all stays</Text>
           </Pressable>
         </View>
       </View>
@@ -167,6 +163,7 @@ function MyStays() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         stickySectionHeadersEnabled={false}
+        ListHeaderComponent={<Text style={styles.screenTitle}>Your stays</Text>}
         renderSectionHeader={({ section: { title } }) => (
           <Text style={styles.sectionTitle}>{title}</Text>
         )}
@@ -175,9 +172,13 @@ function MyStays() {
           const checkIn = formatDate(item.checkIn);
           const checkOut = formatDate(item.checkOut);
           const nights = nightCount(item.checkIn, item.checkOut);
-          const isCurrent = section.title === 'Current';
-          const isPast = section.title === 'Past';
-          const badgeBg = statusColors[item.status] ?? Colors.textLo;
+          const isCurrent = section.phase === 'current';
+          const isPast = section.phase === 'past';
+          const status = deriveStayStatus(item);
+          const badgeBg = statusColors[status.key];
+          // One mental model: the door code shown on the confirmation is the
+          // same code shown here. It is hidden once a stay is over or cancelled.
+          const showCode = status.key !== 'completed' && status.key !== 'cancelled';
 
           return (
             <Pressable
@@ -187,6 +188,7 @@ function MyStays() {
                 pressed && styles.pressed,
               ]}
               onPress={() => router.push(`/confirmation/${item.id}`)}
+              testID={`stay-card-${section.phase}`}
             >
               {listing?.images[0] && (
                 <Image
@@ -206,11 +208,13 @@ function MyStays() {
                     {listing && (
                       <Text style={styles.listingType}>
                         {friendlyType(listing.type)}
+                        {listing.roomTypeName ? ` · ${listing.roomTypeName}` : ''}
                       </Text>
                     )}
                   </View>
                   <View
                     style={[styles.statusBadge, { backgroundColor: badgeBg }]}
+                    testID={`stay-status-${section.phase}`}
                   >
                     <Text
                       style={[
@@ -218,10 +222,11 @@ function MyStays() {
                         { color: badgeTextColor(badgeBg) },
                       ]}
                     >
-                      {item.status}
+                      {status.label}
                     </Text>
                   </View>
                 </View>
+                <Text style={styles.statusDetail}>{status.detail}</Text>
 
                 {/* Dates row */}
                 <View style={styles.datesRow}>
@@ -252,22 +257,44 @@ function MyStays() {
                   </View>
                 </View>
 
+                {/* Door code — same code the confirmation shows */}
+                {showCode && (
+                  <View style={[styles.codeStrip, status.codeActive && styles.codeStripActive]}>
+                    <Ionicons
+                      name="keypad-outline"
+                      size={18}
+                      color={status.codeActive ? Colors.accent : Colors.textMid}
+                    />
+                    <View style={styles.codeTextCol}>
+                      <Text style={styles.codeLabel}>DOOR CODE</Text>
+                      <Text style={styles.codeHint}>
+                        {status.codeActive
+                          ? 'Enter it on the keypad at your door'
+                          : 'Works from check-in until check-out'}
+                      </Text>
+                    </View>
+                    <Text style={[styles.codeValue, status.codeActive && styles.codeValueActive]}>
+                      {item.accessCode}
+                    </Text>
+                  </View>
+                )}
+
                 {/* Price row */}
                 <View style={styles.priceRow}>
                   <Text style={styles.price}>
                     ${item.totalPrice}
                     <Text style={styles.priceCurrency}> AUD</Text>
                   </Text>
-                  {listing && (
-                    <Text style={styles.perNight}>
-                      ${listing.pricePerNight}/night
-                    </Text>
-                  )}
+                  <Text style={styles.perNight}>
+                    {isPast || status.key === 'cancelled' ? '' : 'Pay at the property'}
+                    {listing && !isPast && status.key !== 'cancelled' ? ' · ' : ''}
+                    {listing ? `$${listing.pricePerNight}/night` : ''}
+                  </Text>
                 </View>
 
                 {/* Action footer */}
                 <View style={styles.actionRow}>
-                  {listing && !isPast && (
+                  {listing && (
                     <Pressable
                       style={({ pressed }) => [
                         styles.actionPrimary,
@@ -276,11 +303,7 @@ function MyStays() {
                       ]}
                       onPress={(e) => {
                         e.stopPropagation?.();
-                        if (isCurrent) {
-                          router.push(`/confirmation/${item.id}`);
-                        } else {
-                          openDirections(listing);
-                        }
+                        openDirections(listing);
                       }}
                     >
                       <Text
@@ -289,23 +312,7 @@ function MyStays() {
                           isCurrent && styles.actionPrimaryTextCurrent,
                         ]}
                       >
-                        {isCurrent ? 'Unlock Room' : 'Get Directions'}
-                      </Text>
-                    </Pressable>
-                  )}
-                  {isPast && listing && (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.actionSecondary,
-                        pressed && styles.actionPressed,
-                      ]}
-                      onPress={(e) => {
-                        e.stopPropagation?.();
-                        openDirections(listing);
-                      }}
-                    >
-                      <Text style={styles.actionSecondaryText}>
-                        Get Directions
+                        Get directions
                       </Text>
                     </Pressable>
                   )}
@@ -319,7 +326,7 @@ function MyStays() {
                       router.push(`/confirmation/${item.id}`);
                     }}
                   >
-                    <Text style={styles.actionSecondaryText}>View Details</Text>
+                    <Text style={styles.actionSecondaryText}>Stay details</Text>
                   </Pressable>
                 </View>
               </View>
@@ -345,6 +352,13 @@ const styles = StyleSheet.create({
   list: {
     padding: Spacing.md,
     paddingBottom: Spacing.xxl,
+  },
+
+  screenTitle: {
+    color: Colors.textHi,
+    fontSize: FontSize.h1,
+    fontWeight: '700',
+    marginBottom: Spacing.md,
   },
 
   // Sections
@@ -422,7 +436,50 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: FontSize.caption,
     fontWeight: '700',
-    textTransform: 'capitalize',
+  },
+  statusDetail: {
+    color: Colors.textMid,
+    fontSize: FontSize.caption,
+    marginTop: -Spacing.sm,
+  },
+
+  // Door code
+  codeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  codeStripActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentMuted,
+  },
+  codeTextCol: {
+    flex: 1,
+  },
+  codeLabel: {
+    color: Colors.textLo,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  codeHint: {
+    color: Colors.textMid,
+    fontSize: FontSize.caption,
+    marginTop: 1,
+  },
+  codeValue: {
+    color: Colors.textHi,
+    fontSize: FontSize.h1,
+    fontWeight: '700',
+    letterSpacing: 4,
+  },
+  codeValueActive: {
+    color: Colors.accent,
   },
 
   // Dates
