@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Image, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useStore } from '@/store';
+import { useStore, selectIsHost } from '@/store';
 import { Colors } from '@/constants/theme';
 
 const TAB_ICON_SIZE = 24;
@@ -29,11 +29,12 @@ function BrandTitle() {
 }
 
 export default function TabLayout() {
-  const user = useStore((s) => s.user);
-  // The Host surface is an internal/partner area: hidden from signed-out
-  // guests entirely. Signed-in accounts can still reach it until roles are
-  // granted server-side, at which point this should become `user?.isVendor`.
-  const showHostTab = !!user;
+  // Hosts and guests are different people: the Host tab exists only for
+  // accounts that actually host — they own a property (created via the
+  // listing flow) or hold a server-granted vendor/admin role. Guests, signed
+  // in or not, never see it; their way in is "List your place" on Profile.
+  // Someone who is both keeps all the guest tabs alongside Host.
+  const showHostTab = useStore(selectIsHost);
 
   return (
     <Tabs

@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, Text, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { StyleSheet, View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import { issueDoorCode } from '@/lib/doorCode';
+import { listingAvailability, unavailableMessage } from '@/lib/availability';
 import { validateBookingForm, missingFieldsHint, profileBackfill, BookingField } from '@/lib/bookingForm';
 import { BookingFormData } from '@/types';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import DateSelector from '@/components/DateSelector';
+import ListingImage from '@/components/ListingImage';
 import AuthGate from '@/components/AuthGate';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 
@@ -56,8 +58,27 @@ function BookingContent() {
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Same availability rule as the quick-book sheet and the store guard: dates
+  // the host has closed (or that are booked out) can't be reserved here either.
+  const properties = useStore((s) => s.properties);
+  const allBookings = useStore((s) => s.bookings);
+  const availability = useMemo(
+    () =>
+      listing
+        ? listingAvailability(
+            properties,
+            listing.propertyId,
+            listing.roomTypeId,
+            form.checkIn,
+            form.checkOut,
+            allBookings
+          )
+        : { available: false as const, reason: 'off-sale' as const, roomsFree: 0 },
+    [properties, listing, form.checkIn, form.checkOut, allBookings]
+  );
+
   const allErrors = useMemo(() => validateBookingForm(form), [form]);
-  const isValid = Object.keys(allErrors).length === 0;
+  const isValid = Object.keys(allErrors).length === 0 && availability.available;
   const visible = (field: Field) => (touched[field] || attempted ? allErrors[field] : undefined);
   const touch = (field: Field) => setTouched((t) => (t[field] ? t : { ...t, [field]: true }));
 
@@ -123,7 +144,7 @@ function BookingContent() {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Listing summary with image */}
         <View style={styles.summaryCard}>
-          <Image source={{ uri: listing.images[0] }} style={styles.summaryImage} resizeMode="cover" />
+          <ListingImage uri={listing.images[0]} style={styles.summaryImage} showLabel />
           <View style={styles.summaryInfo}>
             <Text style={styles.listingName} numberOfLines={1}>{listing.name}</Text>
             <Text style={styles.listingAddress} numberOfLines={1}>{listing.address}</Text>
@@ -207,6 +228,11 @@ function BookingContent() {
           </Text>
         </View>
 
+        {!availability.available && (
+          <Text style={styles.submitError} testID="reserve-unavailable">
+            {unavailableMessage(availability.reason)}
+          </Text>
+        )}
         {submitError && <Text style={styles.submitError}>{submitError}</Text>}
 
         <Button
@@ -216,7 +242,7 @@ function BookingContent() {
           disabled={!isValid}
           size="lg"
         />
-        {!isValid && (
+        {!isValid && availability.available && (
           <Text style={styles.ctaHint} testID="reserve-cta-hint">
             {missingFieldsHint(allErrors)}
           </Text>

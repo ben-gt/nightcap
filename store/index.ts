@@ -8,6 +8,7 @@ import {
   UserProfile,
 } from '@/types';
 import { mockProperties } from '@/data/mock-listings';
+import { listingAvailability, unavailableMessage } from '@/lib/availability';
 
 // ── Derive flat listings from properties (one per room type) ──
 
@@ -94,6 +95,46 @@ function saveProfileOverrides(userId: string, overrides: ProfileOverrides) {
 interface PersistedBookings {
   version: 1;
   bookings: Booking[];
+}
+
+// ── Property persistence ──
+//
+// Hosts create and edit properties on-device (there is no property backend
+// yet, same deliberate scope as bookings). The whole catalogue is persisted
+// once anything changes, so a host's new listing, price changes and closed
+// dates survive a reload. Until the first change, the in-memory mock
+// catalogue is used as-is (and future catalogue updates still show).
+
+const PROPERTIES_STORAGE_KEY = 'nightcap.properties.v1';
+
+interface PersistedProperties {
+  version: 1;
+  properties: Property[];
+}
+
+function loadProperties(): Property[] | null {
+  try {
+    const raw = bookingsStorage()?.getItem(PROPERTIES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedProperties> | null;
+    if (!parsed || !Array.isArray(parsed.properties)) return null;
+    const valid = parsed.properties.filter(
+      (p): p is Property =>
+        !!p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.roomTypes)
+    );
+    return valid.length > 0 ? valid : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProperties(properties: Property[]) {
+  try {
+    const payload: PersistedProperties = { version: 1, properties };
+    bookingsStorage()?.setItem(PROPERTIES_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn('Could not persist properties:', e);
+  }
 }
 
 /** localStorage on web; nothing elsewhere (AsyncStorage is not installed). */
@@ -184,7 +225,7 @@ interface AppState {
 }
 
 export const useStore = create<AppState>()((set, get) => {
-  const initialProperties = mockProperties;
+  const initialProperties = loadProperties() ?? mockProperties;
   const initialListings = deriveListings(initialProperties);
 
   return {
@@ -212,6 +253,18 @@ export const useStore = create<AppState>()((set, get) => {
     addBooking: (formData, listing) => {
       const user = get().user;
       if (!user) throw new Error('You need to be signed in to reserve a room.');
+      // Backstop for every reserve path: a room the host has closed, taken
+      // off sale or that is booked out for these dates cannot be reserved,
+      // no matter which form submitted it.
+      const avail = listingAvailability(
+        get().properties,
+        listing.propertyId,
+        listing.roomTypeId,
+        formData.checkIn,
+        formData.checkOut,
+        get().bookings
+      );
+      if (!avail.available) throw new Error(unavailableMessage(avail.reason));
       const checkIn = new Date(formData.checkIn);
       const checkOut = new Date(formData.checkOut);
       const nights = Math.max(
@@ -350,9 +403,11 @@ export const useStore = create<AppState>()((set, get) => {
   };
 });
 
-// Write-through: every change to `bookings` is saved so it survives a reload.
+// Write-through: every change to `bookings` or `properties` is saved so it
+// survives a reload (new listings, price changes, closed dates included).
 useStore.subscribe((state, prev) => {
   if (state.bookings !== prev.bookings) saveBookings(state.bookings);
+  if (state.properties !== prev.properties) saveProperties(state.properties);
 });
 
 // ── Selectors ──
@@ -362,6 +417,34 @@ export function selectMyBookings(state: Pick<AppState, 'bookings' | 'user'>): Bo
   const userId = state.user?.id;
   if (!userId) return [];
   return state.bookings.filter((b) => b.userId === userId);
+}
+
+/** Properties owned by the signed-in account (a host's own places, only). */
+export function selectMyProperties(state: Pick<AppState, 'properties' | 'user'>): Property[] {
+  const userId = state.user?.id;
+  if (!userId) return [];
+  return state.properties.filter((p) => p.vendorId === userId);
+}
+
+/**
+ * Someone is a host when they own at least one property (created via the
+ * listing flow) or carry a server-granted vendor/admin role. Everyone else —
+ * signed out or plain guest — never sees the host surface.
+ */
+export function selectIsHost(state: Pick<AppState, 'properties' | 'user'>): boolean {
+  if (!state.user) return false;
+  return state.user.isVendor || selectMyProperties(state).length > 0;
+}
+
+/** Bookings made by any guest at the signed-in host's properties. */
+export function selectHostBookings(
+  state: Pick<AppState, 'properties' | 'user' | 'bookings'>
+): Booking[] {
+  const mine = new Set(selectMyProperties(state).map((p) => p.id));
+  if (mine.size === 0) return [];
+  // Old bookings may pre-date the propertyId field; fall back to the
+  // listingId prefix (`propertyId-roomTypeId`).
+  return state.bookings.filter((b) => mine.has(b.propertyId ?? b.listingId.split('-')[0]));
 }
 
 /** Look up one of the signed-in user's bookings by id; never another account's. */

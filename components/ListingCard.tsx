@@ -1,4 +1,5 @@
-import { StyleSheet, View, Text, Pressable, Image } from 'react-native';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
+import ListingImage from '@/components/ListingImage';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 import { Listing, PropertyType } from '@/types';
 
@@ -31,10 +32,11 @@ export default function ListingCard({ listing, onPress, compact, distanceKm }: L
       {/* Hero image. (The old "save" heart was removed: there is no saved-places
           feature yet, so it silently discarded every tap.) */}
       <View style={styles.imageWrapper}>
-        <Image
-          source={{ uri: listing.images[0] }}
+        <ListingImage
+          uri={listing.images[0]}
           style={compact ? styles.imageCompact : styles.image}
-          resizeMode="cover"
+          showLabel
+          iconSize={28}
         />
       </View>
 

@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import ListingCard from '@/components/ListingCard';
 import { useStore } from '@/store';
+import { listingAvailability, tonightRange } from '@/lib/availability';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { Listing, PropertyType } from '@/types';
 
@@ -54,6 +55,8 @@ const ALL_TYPES = Object.keys(typeLabels) as PropertyType[];
 export default function ListingsScreen() {
   const router = useRouter();
   const listings = useStore((s) => s.listings);
+  const properties = useStore((s) => s.properties);
+  const bookings = useStore((s) => s.bookings);
   const userLocation = useStore((s) => s.userLocation);
   const setUserLocation = useStore((s) => s.setUserLocation);
 
@@ -117,9 +120,15 @@ export default function ListingsScreen() {
       filtered = filtered.filter((l) => selectedTypes.has(l.type));
     }
 
-    // Availability filter
+    // Availability filter — "available tonight" for real: on sale, not
+    // closed by the host tonight, and not booked out (same rule as reserve).
     if (availableOnly) {
-      filtered = filtered.filter((l) => l.available);
+      const { checkIn, checkOut } = tonightRange();
+      filtered = filtered.filter(
+        (l) =>
+          listingAvailability(properties, l.propertyId, l.roomTypeId, checkIn, checkOut, bookings)
+            .available
+      );
     }
 
     // Sort
@@ -143,7 +152,7 @@ export default function ListingsScreen() {
     }
 
     return sorted;
-  }, [listings, search, selectedTypes, availableOnly, effectiveSort, userLocation]);
+  }, [listings, properties, bookings, search, selectedTypes, availableOnly, effectiveSort, userLocation]);
 
   const hasActiveFilters = search.trim() || selectedTypes.size > 0 || availableOnly;
 

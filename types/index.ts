@@ -20,6 +20,19 @@ export interface RoomFeature {
 
 export type PropertyType = 'cabin' | 'motel' | 'pod' | 'rv-park' | 'lodge' | 'campground';
 
+/**
+ * A host-declared closure of a room type: maintenance, owner use, whatever.
+ * `start` is the first closed night, `end` is exclusive (the morning it
+ * reopens) — the same [checkIn, checkOut) convention bookings use, so one
+ * overlap rule covers both.
+ */
+export interface DateBlock {
+  id: string;
+  start: string; // YYYY-MM-DD, first night closed
+  end: string; // YYYY-MM-DD, exclusive — first night open again
+  reason?: string;
+}
+
 export interface RoomType {
   id: string;
   name: string;
@@ -32,6 +45,8 @@ export interface RoomType {
   images: string[];
   layout?: string; // optional layout variant label
   available: boolean;
+  /** Dates the host has closed this room type (out of service / owner use). */
+  blocks?: DateBlock[];
 }
 
 export interface Property {

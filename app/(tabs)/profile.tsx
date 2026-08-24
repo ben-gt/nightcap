@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
-import { useStore, selectMyBookings } from '@/store';
+import { useStore, selectMyBookings, selectIsHost } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -74,6 +74,7 @@ export default function ProfileScreen() {
   const updateUser = useStore((s) => s.updateUser);
   // Same user-scoped source My Stays uses — never a global or hardcoded count.
   const myBookings = useStore(useShallow(selectMyBookings));
+  const isHost = useStore(selectIsHost);
   const { login, logout, isLoading, authError } = useAuth();
 
   const [editing, setEditing] = useState(false);
@@ -243,6 +244,27 @@ export default function ProfileScreen() {
             <Text style={styles.statValue} numberOfLines={1}>{signInMethod}</Text>
             <Text style={styles.statLabel} numberOfLines={1}>Sign-in</Text>
           </View>
+        </View>
+      </View>
+
+      {/* Hosting: hosts get a shortcut to their Host screen; everyone else
+          gets the door into listing their own place (the growth funnel). */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Hosting</Text>
+        <View style={styles.navCard}>
+          {isHost ? (
+            <NavRow
+              icon="storefront-outline"
+              label="Your Host screen"
+              onPress={() => router.push('/(tabs)/vendor')}
+            />
+          ) : (
+            <NavRow
+              icon="home-outline"
+              label="List your place on Roadside Rooms"
+              onPress={() => router.push('/admin/new')}
+            />
+          )}
         </View>
       </View>
 

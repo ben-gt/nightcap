@@ -7,6 +7,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import Button from '@/components/ui/Button';
+import ListingImage from '@/components/ListingImage';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 
 function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -91,15 +92,21 @@ export default function ListingDetailScreen() {
             scrollEventThrottle={64}
             style={styles.imageCarousel}
           >
-            {listing.images.map((uri, i) => (
-              <Image
-                key={i}
-                source={{ uri }}
-                style={[styles.image, { width: imageWidth }]}
-                resizeMode="cover"
-                accessibilityLabel={`${listing.name}, photo ${i + 1} of ${listing.images.length}`}
-              />
-            ))}
+            {listing.images.length > 0 ? (
+              listing.images.map((uri, i) => (
+                <Image
+                  key={i}
+                  source={{ uri }}
+                  style={[styles.image, { width: imageWidth }]}
+                  resizeMode="cover"
+                  accessibilityLabel={`${listing.name}, photo ${i + 1} of ${listing.images.length}`}
+                />
+              ))
+            ) : (
+              // Honest placeholder — never a stock photo standing in for a
+              // property whose host hasn't added pictures yet.
+              <ListingImage uri={undefined} style={[styles.image, { width: imageWidth }]} showLabel iconSize={36} />
+            )}
           </ScrollView>
 
           {/* Image count badge top-right */}

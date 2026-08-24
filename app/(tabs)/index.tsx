@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Map from '@/components/Map';
+import ListingImage from '@/components/ListingImage';
 import QuickBookSheet from '@/components/QuickBookSheet';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useStore } from '@/store';
 import { useTheme } from '@/contexts/theme';
 import { useGeolocation } from '@/lib/useGeolocation';
 import { distanceKm, formatDistance } from '@/lib/geo';
+import { listingAvailability, tonightRange } from '@/lib/availability';
 import { Listing } from '@/types';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 
@@ -50,6 +52,8 @@ function saveViewMode(mode: ViewMode) {
  */
 export default function ExploreScreen() {
   const listings = useStore((s) => s.listings);
+  const properties = useStore((s) => s.properties);
+  const bookings = useStore((s) => s.bookings);
   const { theme } = useTheme();
   const { location, status: geoStatus, error: geoError, locate } = useGeolocation();
 
@@ -75,18 +79,26 @@ export default function ExploreScreen() {
     lastFixRef.current = location;
   }, [location]);
 
-  // ONE result set for both views: bookable rooms, filtered by the search
-  // text. The map shows exactly these pins; the list shows exactly these rows.
+  // ONE result set for both views: rooms genuinely bookable TONIGHT —
+  // on sale, not closed by the host for tonight, and not booked out —
+  // filtered by the search text. The map shows exactly these pins; the list
+  // shows exactly these rows. "Rooms tonight" is a promise, so the filter
+  // uses the same availability rule the reserve flow enforces.
   const visibleListings = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let result = listings.filter((l) => l.available);
+    const { checkIn, checkOut } = tonightRange();
+    let result = listings.filter(
+      (l) =>
+        listingAvailability(properties, l.propertyId, l.roomTypeId, checkIn, checkOut, bookings)
+          .available
+    );
     if (q) {
       result = result.filter(
         (l) => l.name.toLowerCase().includes(q) || l.address.toLowerCase().includes(q)
       );
     }
     return result;
-  }, [listings, query]);
+  }, [listings, properties, bookings, query]);
 
   // One entry per PROPERTY — its cheapest bookable room tonight. Room types
   // share the property's coordinates, so per-room pins stack unusably; the
@@ -143,7 +155,7 @@ export default function ExploreScreen() {
           accessibilityLabel={`${item.name}, $${item.pricePerNight} a night${d != null ? `, ${formatDistance(d)} away` : ''}. Opens the booking sheet.`}
           testID={`home-listing-${item.id}`}
         >
-          <Image source={{ uri: item.images[0] }} style={styles.rowImage} resizeMode="cover" />
+          <ListingImage uri={item.images[0]} style={styles.rowImage} />
           <View style={styles.rowInfo}>
             <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.rowAddress} numberOfLines={1}>{item.address}</Text>
