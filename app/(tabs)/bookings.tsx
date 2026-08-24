@@ -45,9 +45,8 @@ const statusColors: Record<StayStatusKey, string> = {
   cancelled: Colors.danger,
 };
 
-/** Dark text for bright badge backgrounds, light text for dark badges. */
-function badgeTextColor(bg: string): string {
-  if (bg === Colors.textLo) return Colors.textHi;
+/** Every badge background (accent, success, warning, danger, textLo) is light enough for dark text. */
+function badgeTextColor(_bg: string): string {
   return Colors.bg;
 }
 
@@ -463,7 +462,7 @@ const styles = StyleSheet.create({
   },
   codeLabel: {
     color: Colors.textLo,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1,
   },
@@ -499,7 +498,7 @@ const styles = StyleSheet.create({
   },
   dateLabel: {
     color: Colors.textLo,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1,
     marginBottom: Spacing.xs,

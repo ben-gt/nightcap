@@ -5,6 +5,7 @@ import {
   Text,
   ScrollView,
   Pressable,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -51,6 +52,22 @@ function NavRow({
   );
 }
 
+/** Avatar initials: from the name when there is one, else the first letter of the sign-in identity. */
+function initialsFor(name: string, email: string, phone: string): string {
+  const trimmed = name.trim();
+  if (trimmed) {
+    return trimmed
+      .split(/\s+/)
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  }
+  if (email.trim()) return email.trim()[0].toUpperCase();
+  if (phone.trim()) return '☎';
+  return '?';
+}
+
 export default function ProfileScreen() {
   const router = useRouter();
   const user = useStore((s) => s.user);
@@ -69,10 +86,13 @@ export default function ProfileScreen() {
   if (!user) {
     return (
       <View style={[styles.container, styles.centered]}>
-        {/* Logo mark */}
-        <View style={styles.logoMark}>
-          <Ionicons name="moon" size={36} color={Colors.accent} />
-        </View>
+        {/* Brand mark: the same shield-and-pin used in the Explore header */}
+        <Image
+          source={require('@/assets/images/icon.png')}
+          style={styles.logoMark}
+          accessibilityLabel="Roadside Rooms"
+          testID="signed-out-logo"
+        />
 
         <Text style={styles.signedOutTitle}>Roadside Rooms</Text>
         <Text style={styles.signedOutCopy}>
@@ -94,7 +114,8 @@ export default function ProfileScreen() {
         <Pressable
           onPress={login}
           disabled={isLoading}
-          style={{ marginTop: Spacing.md }}
+          style={styles.createAccountPressable}
+          accessibilityRole="button"
         >
           <Text style={styles.createAccountLink}>Create account</Text>
         </Pressable>
@@ -106,6 +127,11 @@ export default function ProfileScreen() {
   const myBookingsCount = myBookings.filter((b) => b.status !== 'cancelled').length;
   // Derived from the session, not a claim about verification.
   const signInMethod = user.phone ? 'Phone' : 'Passkey';
+  const hasName = user.name.trim().length > 0;
+  const memberSince = new Date(user.createdAt).toLocaleDateString('en-AU', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   function handleSave() {
     updateUser({ name: name.trim(), email: email.trim(), phone: phone.trim() });
@@ -128,28 +154,35 @@ export default function ProfileScreen() {
   // ── Signed-in state ───────────────────────────────────────────────
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Avatar + name header */}
+      {/* Avatar + name header. The email/phone is shown once, in the details card below. */}
       <View style={styles.avatarSection}>
         <View style={styles.avatarCircle}>
-          <Text style={styles.avatarInitials}>
-            {user.name
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
-          </Text>
+          <Text style={styles.avatarInitials}>{initialsFor(user.name, user.email, user.phone)}</Text>
         </View>
         {!editing && (
           <>
-            <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
+            {hasName ? (
+              <Text style={styles.userName} numberOfLines={2} testID="profile-heading">
+                {user.name}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.userName} numberOfLines={1} testID="profile-heading">
+                  Welcome
+                </Text>
+                <Pressable
+                  onPress={() => setEditing(true)}
+                  style={styles.addNamePressable}
+                  accessibilityRole="button"
+                  testID="add-name"
+                >
+                  <Ionicons name="pencil" size={14} color={Colors.accent} />
+                  <Text style={styles.addNameLink}>Add your name</Text>
+                </Pressable>
+              </>
+            )}
             <Text style={styles.memberSince}>
-              Member since{' '}
-              {new Date(user.createdAt).toLocaleDateString('en-AU', {
-                month: 'long',
-                year: 'numeric',
-              })}
+              {signInMethod} account · Member since {memberSince}
             </Text>
           </>
         )}
@@ -160,7 +193,13 @@ export default function ProfileScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Account details</Text>
           {!editing && (
-            <Pressable onPress={() => setEditing(true)}>
+            <Pressable
+              onPress={() => setEditing(true)}
+              style={styles.editPressable}
+              accessibilityRole="button"
+              accessibilityLabel="Edit account details"
+              testID="edit-details"
+            >
               <Text style={styles.editLink}>Edit</Text>
             </Pressable>
           )}
@@ -184,9 +223,10 @@ export default function ProfileScreen() {
           </View>
         ) : (
           <View style={styles.card}>
-            <DetailRow icon="person-outline" label="Name" value={user.name} />
-            <DetailRow icon="mail-outline" label="Email" value={user.email} />
-            <DetailRow icon="call-outline" label="Phone" value={user.phone} />
+            {/* Empty values are never rendered as blank rows. */}
+            <DetailRow icon="person-outline" label="Name" value={user.name} placeholder="Not added yet" />
+            {!!user.email && <DetailRow icon="mail-outline" label="Email" value={user.email} />}
+            {!!user.phone && <DetailRow icon="call-outline" label="Phone" value={user.phone} />}
           </View>
         )}
       </View>
@@ -195,13 +235,13 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Activity</Text>
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{myBookingsCount}</Text>
-            <Text style={styles.statLabel}>{myBookingsCount === 1 ? 'Stay' : 'Stays'}</Text>
+          <View style={styles.statCard} testID="stat-tile">
+            <Text style={styles.statValue} numberOfLines={1}>{myBookingsCount}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>{myBookingsCount === 1 ? 'Stay' : 'Stays'}</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{signInMethod}</Text>
-            <Text style={styles.statLabel}>Sign-in</Text>
+          <View style={styles.statCard} testID="stat-tile">
+            <Text style={styles.statValue} numberOfLines={1}>{signInMethod}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>Sign-in</Text>
           </View>
         </View>
       </View>
@@ -255,12 +295,25 @@ export default function ProfileScreen() {
   );
 }
 
-function DetailRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+function DetailRow({
+  icon,
+  label,
+  value,
+  placeholder,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  placeholder?: string;
+}) {
+  const empty = !value.trim();
   return (
     <View style={styles.detailRow}>
       <Ionicons name={icon as any} size={18} color={Colors.textLo} />
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
+      <Text style={[styles.detailValue, empty && styles.detailValueEmpty]}>
+        {empty ? placeholder ?? '—' : value}
+      </Text>
     </View>
   );
 }
@@ -282,13 +335,10 @@ const styles = StyleSheet.create({
 
   // ── Logo mark (signed-out) ──────────────────────────────────────
   logoMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: Colors.accentMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.lg,
+    width: 120,
+    height: 108,
+    resizeMode: 'contain',
+    marginBottom: Spacing.md,
   },
   signedOutTitle: {
     color: Colors.textHi,
@@ -301,6 +351,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
     marginTop: Spacing.sm,
+  },
+  createAccountPressable: {
+    marginTop: Spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    justifyContent: 'center',
   },
   createAccountLink: {
     color: Colors.accent,
@@ -337,15 +393,24 @@ const styles = StyleSheet.create({
     color: Colors.textHi,
     fontSize: FontSize.xl,
     fontWeight: '700',
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
   },
-  userEmail: {
-    color: Colors.textMid,
+  addNamePressable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+  },
+  addNameLink: {
+    color: Colors.accent,
     fontSize: FontSize.label,
-    marginTop: Spacing.xxs,
+    fontWeight: '600',
   },
   memberSince: {
     color: Colors.textLo,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.small,
     marginTop: Spacing.xs,
   },
 
@@ -365,11 +430,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: Spacing.sm,
   },
+  editPressable: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingHorizontal: Spacing.xs,
+    marginBottom: Spacing.sm,
+  },
   editLink: {
     color: Colors.accent,
     fontSize: FontSize.label,
     fontWeight: '600',
-    marginBottom: Spacing.sm,
   },
 
   // ── Card ────────────────────────────────────────────────────────
@@ -395,8 +467,12 @@ const styles = StyleSheet.create({
   },
   detailValue: {
     color: Colors.textHi,
-    fontSize: FontSize.body,
+    fontSize: FontSize.label,
     flex: 1,
+  },
+  detailValueEmpty: {
+    color: Colors.textLo,
+    fontStyle: 'italic',
   },
 
   // ── Edit form ───────────────────────────────────────────────────
@@ -455,6 +531,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+  },
+  statValueFit: {
+    fontSize: FontSize.h2,
   },
 
   // ── Nav rows ────────────────────────────────────────────────────

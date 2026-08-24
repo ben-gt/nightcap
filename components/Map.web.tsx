@@ -11,10 +11,16 @@ const ATTRIBUTION =
 
 /** CSS overrides for Leaflet controls to match dark theme */
 const DARK_THEME_CSS = `
-  .leaflet-control-zoom a {
+  .leaflet-control-zoom a,
+  .leaflet-touch .leaflet-control-zoom a {
     background-color: ${Colors.bgElevated} !important;
     color: ${Colors.textHi} !important;
     border-color: ${Colors.border} !important;
+    /* 44x44 minimum touch target (Leaflet's default is 30x30) */
+    width: 44px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+    font-size: 22px !important;
   }
   .leaflet-control-zoom a:hover {
     background-color: ${Colors.bgElevatedHi} !important;

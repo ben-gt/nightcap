@@ -63,6 +63,34 @@ function deriveListings(properties: Property[]): Listing[] {
 
 const BOOKINGS_STORAGE_KEY = 'nightcap.bookings.v1';
 
+const PROFILE_STORAGE_KEY = 'nightcap.profile.v1';
+
+type ProfileOverrides = Partial<Pick<UserProfile, 'name' | 'email' | 'phone'>>;
+
+/** Name/contact edits made on the Profile screen, keyed by account id. */
+function loadProfileOverrides(userId: string): ProfileOverrides {
+  const storage = bookingsStorage();
+  if (!storage) return {};
+  try {
+    const all = JSON.parse(storage.getItem(PROFILE_STORAGE_KEY) || '{}');
+    const mine = all?.[userId];
+    return mine && typeof mine === 'object' ? mine : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveProfileOverrides(userId: string, overrides: ProfileOverrides) {
+  const storage = bookingsStorage();
+  if (!storage) return;
+  try {
+    const all = JSON.parse(storage.getItem(PROFILE_STORAGE_KEY) || '{}');
+    storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify({ ...all, [userId]: overrides }));
+  } catch {
+    // Storage full or unavailable: the edit still applies for this session.
+  }
+}
+
 interface PersistedBookings {
   version: 1;
   bookings: Booking[];
@@ -157,12 +185,17 @@ export const useStore = create<AppState>()((set, get) => {
 
     setUserLocation: (location) => set({ userLocation: location }),
     setSelectedListing: (listing) => set({ selectedListing: listing }),
-    setUser: (user) => set({ user }),
+    // Session hydration supplies the account identity; anything the user
+    // typed on the Profile screen earlier is layered on top.
+    setUser: (user) => set({ user: { ...user, ...loadProfileOverrides(user.id) } }),
     clearUser: () => set({ user: null }),
     updateUser: (updates) =>
-      set((state) => ({
-        user: state.user ? { ...state.user, ...updates } : null,
-      })),
+      set((state) => {
+        if (!state.user) return { user: null };
+        const user = { ...state.user, ...updates };
+        saveProfileOverrides(user.id, { name: user.name, email: user.email, phone: user.phone });
+        return { user };
+      }),
 
     addBooking: (formData, listing) => {
       const user = get().user;

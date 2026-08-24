@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import {
   Platform,
   StyleSheet,
@@ -60,6 +61,13 @@ export default function ListingsScreen() {
   const [sort, setSort] = useState<SortOption>('distance');
   const [selectedTypes, setSelectedTypes] = useState<Set<PropertyType>>(new Set());
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  // Right-edge fade + chevron until the chip row is scrolled to its end.
+  const [chipsAtEnd, setChipsAtEnd] = useState(false);
+  const onChipScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    setChipsAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 4);
+  }, []);
 
   useEffect(() => {
     if (userLocation) return;
@@ -144,16 +152,23 @@ export default function ListingsScreen() {
       {/* Sticky search bar */}
       <View style={styles.searchContainer}>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, searchFocused && styles.searchInputFocused]}
           placeholder="Search by name, town or highway"
           placeholderTextColor={Colors.textLo}
           value={search}
           onChangeText={setSearch}
           autoCorrect={false}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
         />
         {search.length > 0 && (
-          <Pressable style={styles.clearButton} onPress={() => setSearch('')}>
-            <Text style={styles.clearText}>✕</Text>
+          <Pressable
+            style={styles.clearButton}
+            onPress={() => setSearch('')}
+            accessibilityLabel="Clear search"
+            accessibilityRole="button"
+          >
+            <Ionicons name="close-circle" size={20} color={Colors.textLo} />
           </Pressable>
         )}
       </View>
@@ -164,6 +179,9 @@ export default function ListingsScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipRow}
+          onScroll={onChipScroll}
+          scrollEventThrottle={32}
+          testID="chip-row"
         >
           {(Object.keys(sortLabels) as SortOption[]).map((key) => {
             if (key === 'distance' && !userLocation) return null;
@@ -224,6 +242,24 @@ export default function ListingsScreen() {
             </Text>
           </Pressable>
         </ScrollView>
+        {!chipsAtEnd && (
+          <View style={styles.chipFade} pointerEvents="none" testID="chip-fade">
+            {/* Transparent → solid so the half-visible chip reads as "more to the right". */}
+            {Platform.OS === 'web' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  background: `linear-gradient(to right, rgba(20,29,50,0), ${Colors.bgElevated} 55%)`,
+                }}
+              />
+            )}
+            <Ionicons name="chevron-forward" size={16} color={Colors.textMid} />
+          </View>
+        )}
       </View>
 
       {/* Results count */}
@@ -279,30 +315,47 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     color: Colors.textHi,
     fontSize: FontSize.md,
+    minHeight: 48,
+    // Suppress the browser's own focus outline: the field carries one accent ring instead.
+    outlineWidth: 0,
+  },
+  searchInputFocused: {
+    borderColor: Colors.accent,
+    boxShadow: '0 0 0 3px rgba(232, 165, 48, 0.28)',
   },
   clearButton: {
     position: 'absolute',
-    right: Spacing.md + Spacing.sm,
-    top: 0,
-    bottom: 0,
+    right: Spacing.md,
+    top: Spacing.md,
+    height: 48,
+    width: 44,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.sm,
-  },
-  clearText: {
-    color: Colors.textLo,
-    fontSize: FontSize.md,
+    alignItems: 'center',
   },
   filterContainer: {
     backgroundColor: Colors.bgElevated,
     zIndex: 1,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
+    position: 'relative',
   },
   chipRow: {
-    paddingHorizontal: Spacing.md,
+    paddingLeft: Spacing.md,
+    // Room for the last chip to clear the fade when scrolled fully.
+    paddingRight: Spacing.xl + Spacing.md,
     paddingVertical: Spacing.sm,
     gap: Spacing.xs,
     alignItems: 'center',
+  },
+  chipFade: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 56,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingRight: Spacing.sm,
   },
   chip: {
     flexDirection: 'row',
@@ -312,7 +365,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: BorderRadius.full,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.sm,
+    minHeight: 36,
   },
   chipActive: {
     backgroundColor: Colors.accentMuted,
@@ -323,7 +377,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: Colors.textMid,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.small,
     fontWeight: '600',
   },
   chipTextActive: {
@@ -337,7 +391,7 @@ const styles = StyleSheet.create({
   },
   resultCount: {
     color: Colors.textMid,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.small,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xs,

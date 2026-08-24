@@ -65,13 +65,13 @@ export default function WeekView({
     <View style={styles.container}>
       {/* Week navigation */}
       <View style={styles.nav}>
-        <Pressable onPress={() => onChangeDate(subWeeks(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(subWeeks(selectedDate, 1))} hitSlop={12} accessibilityLabel="Previous week" accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={Colors.textHi} />
         </Pressable>
         <Text style={styles.navTitle}>
           {format(weekStart, 'd MMM')} – {format(weekEnd, 'd MMM yyyy')}
         </Text>
-        <Pressable onPress={() => onChangeDate(addWeeks(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(addWeeks(selectedDate, 1))} hitSlop={12} accessibilityLabel="Next week" accessibilityRole="button">
           <Ionicons name="chevron-forward" size={24} color={Colors.textHi} />
         </Pressable>
       </View>
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   },
   listingType: {
     color: Colors.textMuted,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     textTransform: 'capitalize',
     marginTop: 2,
   },
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   },
   bookingBarText: {
     color: Colors.bg,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
 

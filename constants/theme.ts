@@ -20,10 +20,12 @@ export const Colors = {
   // Text (cream hierarchy)
   textHi: '#F5EEDC',
   textMid: '#B8C0D0',
-  textLo: '#6B7389',
+  // Muted text. Raised from #6B7389 (3.1–4.0:1) so it clears WCAG AA 4.5:1 on
+  // every surface it sits on: bg 6.25, bgElevated 5.60, bgElevatedHi 4.94.
+  textLo: '#8D95AA',
   text: '#F5EEDC',
   textSecondary: '#B8C0D0',
-  textMuted: '#6B7389',
+  textMuted: '#8D95AA',
 
   // Border
   border: '#243049',
@@ -53,7 +55,9 @@ export const Spacing = {
 };
 
 export const FontSize = {
+  // 12 is the floor for any rendered text (micro-labels only); prefer 13+.
   caption: 12,
+  small: 13,
   label: 14,
   body: 16,
   h2: 18,

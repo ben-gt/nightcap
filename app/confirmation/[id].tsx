@@ -94,16 +94,23 @@ export default function ConfirmationScreen() {
         <Text style={styles.successSubtitle}>{subheading}</Text>
       </View>
 
-      {/* Door code — the same code the Stays list shows */}
+      {/* Door code — the same code (and the same amber-outline styling) the Stays list uses.
+          Deliberately not a solid accent slab so it reads as information, not as a second button. */}
       {!isOver && (
-        <Pressable onPress={copyCode} style={styles.accessCard} testID="door-code-card">
+        <Pressable
+          onPress={copyCode}
+          style={styles.accessCard}
+          testID="door-code-card"
+          accessibilityRole="button"
+          accessibilityLabel={`Your door code is ${booking.accessCode.split('').join(' ')}. Tap to copy.`}
+        >
           <Text style={styles.accessLabel}>Your door code</Text>
           <Text style={styles.accessCode}>{booking.accessCode}</Text>
           <View style={styles.copyRow}>
             <Ionicons
               name={codeCopied ? 'checkmark-circle' : 'copy-outline'}
               size={16}
-              color="rgba(11,18,32,0.7)"
+              color={Colors.accent}
             />
             <Text style={styles.copyText}>
               {codeCopied ? 'Copied' : 'Tap to copy'}
@@ -191,6 +198,7 @@ export default function ConfirmationScreen() {
   );
 }
 
+/** Key/value row: fixed label column, value left-aligned so multi-line values (addresses) scan cleanly. */
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.detailRow}>
@@ -250,29 +258,36 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xxl,
     fontWeight: '700',
     marginBottom: Spacing.xs,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
   },
   successSubtitle: {
     color: Colors.textSecondary,
     fontSize: FontSize.md,
+    textAlign: 'center',
+    lineHeight: 24,
+    paddingHorizontal: Spacing.md,
   },
   accessCard: {
-    backgroundColor: Colors.accent,
-    padding: Spacing.xl,
+    backgroundColor: Colors.accentMuted,
+    borderWidth: 1.5,
+    borderColor: Colors.accent,
+    padding: Spacing.lg,
     borderRadius: BorderRadius.xl,
     alignItems: 'center',
-    marginBottom: Spacing.md,
-    ...Shadows.lg,
+    marginBottom: Spacing.lg,
+    ...Shadows.md,
   },
   accessLabel: {
-    color: 'rgba(11,18,32,0.7)',
-    fontSize: FontSize.sm,
+    color: Colors.textMid,
+    fontSize: FontSize.small,
     fontWeight: '600',
     marginBottom: Spacing.sm,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   accessCode: {
-    color: Colors.bg,
+    color: Colors.accent,
     fontSize: 52,
     fontWeight: '700',
     letterSpacing: 14,
@@ -283,19 +298,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xs,
     marginBottom: Spacing.sm,
-    backgroundColor: 'rgba(11,18,32,0.15)',
+    backgroundColor: 'rgba(232,165,48,0.14)',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    minHeight: 36,
     borderRadius: BorderRadius.full,
   },
   copyText: {
-    color: 'rgba(11,18,32,0.8)',
+    color: Colors.accent,
     fontSize: FontSize.sm,
     fontWeight: '600',
   },
   accessHint: {
-    color: 'rgba(11,18,32,0.5)',
-    fontSize: FontSize.xs,
+    color: Colors.textMid,
+    fontSize: FontSize.small,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -318,19 +334,25 @@ const styles = StyleSheet.create({
   },
   detailRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
+    gap: Spacing.md,
   },
   detailLabel: {
     color: Colors.textMuted,
     fontSize: FontSize.sm,
+    lineHeight: 20,
+    width: 84,
+    flexShrink: 0,
   },
   detailValue: {
     color: Colors.text,
     fontSize: FontSize.sm,
+    lineHeight: 20,
     fontWeight: '600',
     flex: 1,
-    textAlign: 'right',
+    textAlign: 'left',
   },
   totalValue: {
     color: Colors.accent,
@@ -344,7 +366,7 @@ const styles = StyleSheet.create({
   },
   payAtPropertyNote: {
     color: Colors.textMuted,
-    fontSize: FontSize.xs,
+    fontSize: FontSize.small,
     lineHeight: 18,
     marginTop: Spacing.xs,
   },

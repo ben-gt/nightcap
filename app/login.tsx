@@ -408,7 +408,7 @@ export default function LoginScreen() {
             />
             <ConsentNotice />
             <View style={styles.secondaryRow}>
-              <Pressable onPress={() => switchTo('phone')} disabled={busy}>
+              <Pressable onPress={() => switchTo('phone')} disabled={busy} style={styles.linkPressable} accessibilityRole="button">
                 <Text style={styles.link}>Use phone instead</Text>
               </Pressable>
             </View>
@@ -439,10 +439,10 @@ export default function LoginScreen() {
               style={styles.primaryBtn}
             />
             <View style={styles.secondaryRow}>
-              <Pressable onPress={handleResend} disabled={busy}>
+              <Pressable onPress={handleResend} disabled={busy} style={styles.linkPressable} accessibilityRole="button">
                 <Text style={styles.link}>Resend code</Text>
               </Pressable>
-              <Pressable onPress={handleChangeNumber} disabled={busy}>
+              <Pressable onPress={handleChangeNumber} disabled={busy} style={styles.linkPressable} accessibilityRole="button">
                 <Text style={styles.link}>Change number</Text>
               </Pressable>
             </View>
@@ -507,6 +507,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: Spacing.lg,
   },
+  linkPressable: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xs,
+  },
   link: {
     color: Colors.accent,
     fontSize: FontSize.label,
@@ -527,7 +532,7 @@ const styles = StyleSheet.create({
   },
   consent: {
     color: Colors.textLo,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.small,
     textAlign: 'center',
     lineHeight: 18,
     marginTop: Spacing.lg,
@@ -549,7 +554,7 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     color: Colors.textLo,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.small,
     marginHorizontal: Spacing.md,
     textTransform: 'uppercase',
     letterSpacing: 1,

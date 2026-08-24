@@ -24,6 +24,7 @@ export default function ExploreScreen() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [focus, setFocus] = useState<{ latitude: number; longitude: number; nonce: number } | null>(null);
   const onMapReady = useCallback(() => setMapReady(true), []);
 
@@ -75,7 +76,7 @@ export default function ExploreScreen() {
       <View style={styles.header} pointerEvents="box-none">
         <View style={styles.headerCard}>
           <Text style={styles.title}>Find a room for tonight</Text>
-          <View style={styles.searchRow}>
+          <View style={[styles.searchRow, searchFocused && styles.searchRowFocused]}>
             <Ionicons name="search" size={18} color={Colors.textLo} />
             <TextInput
               style={styles.searchInput}
@@ -86,9 +87,11 @@ export default function ExploreScreen() {
               autoCorrect={false}
               returnKeyType="search"
               testID="explore-search"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
             />
             {query.length > 0 && (
-              <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+              <Pressable onPress={() => setQuery('')} hitSlop={13} accessibilityLabel="Clear search" accessibilityRole="button">
                 <Ionicons name="close-circle" size={18} color={Colors.textLo} />
               </Pressable>
             )}
@@ -212,6 +215,12 @@ const styles = StyleSheet.create({
     color: Colors.textHi,
     fontSize: FontSize.body,
     paddingVertical: Spacing.sm,
+    // Suppress the browser's own focus outline: the field carries one accent ring instead.
+    outlineWidth: 0,
+  },
+  searchRowFocused: {
+    borderColor: Colors.accent,
+    boxShadow: '0 0 0 3px rgba(232, 165, 48, 0.28)',
   },
   results: {
     borderTopWidth: 1,

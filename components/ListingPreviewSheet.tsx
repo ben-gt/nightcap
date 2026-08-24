@@ -38,7 +38,13 @@ export default function ListingPreviewSheet({
     <View style={styles.container}>
       <View style={styles.handle} />
 
-      <Pressable style={styles.closeButton} onPress={onClose}>
+      <Pressable
+        style={styles.closeButton}
+        onPress={onClose}
+        accessibilityLabel="Close preview"
+        accessibilityRole="button"
+        hitSlop={6}
+      >
         <Ionicons name="close" size={20} color={Colors.textLo} />
       </Pressable>
 
@@ -116,8 +122,8 @@ const styles = StyleSheet.create({
     top: Spacing.sm,
     right: Spacing.md,
     zIndex: 1,
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: BorderRadius.pill,
     backgroundColor: Colors.bgElevatedHi,
     alignItems: 'center',
@@ -151,7 +157,7 @@ const styles = StyleSheet.create({
   },
   typeText: {
     color: Colors.accent,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     fontFamily: 'Inter-Bold',
   },

@@ -88,11 +88,11 @@ export default function MonthView({
     <View style={styles.container}>
       {/* Month navigation */}
       <View style={styles.nav}>
-        <Pressable onPress={() => onChangeDate(subMonths(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(subMonths(selectedDate, 1))} hitSlop={12} accessibilityLabel="Previous month" accessibilityRole="button">
           <Ionicons name="chevron-back" size={24} color={Colors.textHi} />
         </Pressable>
         <Text style={styles.navTitle}>{format(selectedDate, 'MMMM yyyy')}</Text>
-        <Pressable onPress={() => onChangeDate(addMonths(selectedDate, 1))} hitSlop={12}>
+        <Pressable onPress={() => onChangeDate(addMonths(selectedDate, 1))} hitSlop={12} accessibilityLabel="Next month" accessibilityRole="button">
           <Ionicons name="chevron-forward" size={24} color={Colors.textHi} />
         </Pressable>
       </View>

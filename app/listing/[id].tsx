@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   StyleSheet, View, Text, ScrollView, Image, Dimensions, Pressable,
   NativeSyntheticEvent, NativeScrollEvent, Platform, Linking,
@@ -32,6 +32,7 @@ export default function ListingDetailScreen() {
   const hasReviews = listing?.rating != null && (listing.reviewCount ?? 0) > 0;
   const userLocation = useStore((s) => s.userLocation);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const carouselRef = useRef<ScrollView>(null);
 
   const screenWidth = Dimensions.get('window').width;
   const imageWidth = Math.min(screenWidth, 600);
@@ -81,14 +82,23 @@ export default function ListingDetailScreen() {
         {/* ── Image Gallery ── */}
         <View style={styles.carouselContainer}>
           <ScrollView
+            ref={carouselRef}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={handleScroll}
+            onScroll={handleScroll}
+            scrollEventThrottle={64}
             style={styles.imageCarousel}
           >
             {listing.images.map((uri, i) => (
-              <Image key={i} source={{ uri }} style={[styles.image, { width: imageWidth }]} resizeMode="cover" />
+              <Image
+                key={i}
+                source={{ uri }}
+                style={[styles.image, { width: imageWidth }]}
+                resizeMode="cover"
+                accessibilityLabel={`${listing.name}, photo ${i + 1} of ${listing.images.length}`}
+              />
             ))}
           </ScrollView>
 
@@ -102,11 +112,25 @@ export default function ListingDetailScreen() {
             </View>
           )}
 
-          {/* Pagination dots bottom-centre */}
+          {/* Pagination dots bottom-centre: each is a 44px-tall control that jumps to its photo */}
           {listing.images.length > 1 && (
-            <View style={styles.dots}>
+            <View style={styles.dots} accessibilityRole="tablist">
               {listing.images.map((_, i) => (
-                <View key={i} style={[styles.dot, i === activeImageIndex && styles.dotActive]} />
+                <Pressable
+                  key={i}
+                  style={styles.dotHit}
+                  hitSlop={{ top: 8, bottom: 8 }}
+                  onPress={() => {
+                    setActiveImageIndex(i);
+                    carouselRef.current?.scrollTo({ x: i * imageWidth, animated: true });
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: i === activeImageIndex }}
+                  accessibilityLabel={`Show photo ${i + 1} of ${listing.images.length}`}
+                  testID="carousel-dot"
+                >
+                  <View style={[styles.dot, i === activeImageIndex && styles.dotActive]} />
+                </Pressable>
               ))}
             </View>
           )}
@@ -337,12 +361,17 @@ const styles = StyleSheet.create({
   },
   dots: {
     position: 'absolute',
-    bottom: Spacing.md,
+    bottom: 0,
     left: 0,
     right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 6,
+  },
+  dotHit: {
+    minWidth: 28,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
     width: 8,
@@ -588,7 +617,7 @@ const styles = StyleSheet.create({
   },
   hostMeta: {
     color: Colors.textLo,
-    fontSize: FontSize.caption,
+    fontSize: FontSize.small,
   },
 
   /* ── Reviews ── */

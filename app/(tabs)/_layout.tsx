@@ -1,10 +1,32 @@
 import { Tabs } from 'expo-router';
-import { Image } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import { Colors } from '@/constants/theme';
 
 const TAB_ICON_SIZE = 24;
+
+/**
+ * The one brand mark used in-app: the shield-and-pin from the app icon plus
+ * the wordmark, sitting where every other tab's title sits (x = 16).
+ */
+function BrandTitle() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityRole="header">
+      <Image
+        source={require('@/assets/images/icon.png')}
+        style={{ width: 36, height: 36, resizeMode: 'contain' }}
+        accessibilityLabel="Roadside Rooms"
+      />
+      <Text
+        style={{ color: Colors.textHi, fontSize: 20, fontWeight: '700', fontFamily: 'Inter-Bold', letterSpacing: 0.2 }}
+        testID="brand-title"
+      >
+        Roadside Rooms
+      </Text>
+    </View>
+  );
+}
 
 export default function TabLayout() {
   const user = useStore((s) => s.user);
@@ -18,6 +40,8 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: Colors.accent,
         tabBarInactiveTintColor: Colors.textLo,
+        // 12px is the floor for rendered text; the RN default here is 10.
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         tabBarStyle: {
           backgroundColor: Colors.bgElevated,
           borderTopWidth: 1,
@@ -26,18 +50,14 @@ export default function TabLayout() {
         headerStyle: { backgroundColor: Colors.bgElevated },
         headerTintColor: Colors.textHi,
         headerTitleStyle: { fontWeight: '700' },
+        headerTitleAlign: 'left',
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: '',
-          headerTitle: () => (
-            <Image
-              source={require('@/assets/images/icon.png')}
-              style={{ width: 160, height: 44, resizeMode: 'contain' }}
-            />
-          ),
+          title: 'Explore',
+          headerTitle: () => <BrandTitle />,
           tabBarLabel: 'Explore',
           tabBarIcon: ({ color }) => (
             <Ionicons name="map" size={TAB_ICON_SIZE} color={color} />
