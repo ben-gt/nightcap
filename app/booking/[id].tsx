@@ -38,6 +38,7 @@ function BookingContent() {
   });
   const [errors, setErrors] = useState<Partial<BookingFormData>>({});
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!listing) {
     return (
@@ -63,14 +64,19 @@ function BookingContent() {
     return Object.keys(e).length === 0;
   }
 
-  async function handleBook() {
+  function handleReserve() {
     if (!validate()) return;
+    setSubmitError(null);
     setLoading(true);
-    // Simulate payment — replace with Airwallex
-    await new Promise((r) => setTimeout(r, 1500));
-    const booking = addBooking(form, listing!);
-    setLoading(false);
-    router.replace(`/confirmation/${booking.id}`);
+    try {
+      // No payment is taken here: the reservation is written to the (persisted)
+      // booking store and the guest pays the property on arrival.
+      const booking = addBooking(form, listing!);
+      router.replace(`/confirmation/${booking.id}`);
+    } catch (e: any) {
+      setSubmitError(e?.message ?? 'Could not save your reservation. Please try again.');
+      setLoading(false);
+    }
   }
 
   return (
@@ -87,7 +93,6 @@ function BookingContent() {
             <Text style={styles.listingAddress} numberOfLines={1}>{listing.address}</Text>
             <View style={styles.summaryMeta}>
               <Text style={styles.summaryPrice}>${listing.pricePerNight}/night</Text>
-              <Text style={styles.summaryRating}>★ {listing.rating}</Text>
             </View>
           </View>
         </View>
@@ -143,21 +148,23 @@ function BookingContent() {
           </View>
           <View style={styles.divider} />
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabelBold}>Total</Text>
+            <Text style={styles.totalLabelBold}>Total due at property</Text>
             <Text style={styles.totalValueBold}>${total} AUD</Text>
           </View>
         </View>
 
-        <View style={styles.paymentNote}>
-          <Ionicons name="lock-closed-outline" size={14} color={Colors.textLo} style={{ marginRight: 8 }} />
-          <Text style={styles.paymentNoteText}>
-            Payment processed securely. Your card details are encrypted and never stored.
+        <View style={styles.payAtPropertyNote}>
+          <Ionicons name="storefront-outline" size={14} color={Colors.textLo} style={{ marginRight: 8 }} />
+          <Text style={styles.payAtPropertyNoteText}>
+            No card needed to reserve. You pay the property directly when you arrive.
           </Text>
         </View>
 
+        {submitError && <Text style={styles.submitError}>{submitError}</Text>}
+
         <Button
-          title={`Pay $${total} AUD`}
-          onPress={handleBook}
+          title="Reserve — pay at property"
+          onPress={handleReserve}
           loading={loading}
           size="lg"
         />
@@ -220,11 +227,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: '700',
   },
-  summaryRating: {
-    color: Colors.warning,
-    fontSize: FontSize.sm,
-    fontWeight: '600',
-  },
   sectionTitle: {
     color: Colors.text,
     fontSize: FontSize.lg,
@@ -267,7 +269,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     marginVertical: Spacing.sm,
   },
-  paymentNote: {
+  payAtPropertyNote: {
     backgroundColor: Colors.surfaceLight,
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
@@ -275,10 +277,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  paymentNoteText: {
+  payAtPropertyNoteText: {
     color: Colors.textMuted,
     fontSize: FontSize.sm,
     lineHeight: 20,
     flex: 1,
+  },
+  submitError: {
+    color: Colors.danger,
+    fontSize: FontSize.sm,
+    marginBottom: Spacing.md,
   },
 });
