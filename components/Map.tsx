@@ -4,7 +4,7 @@ import { Colors, FontSize, Spacing, ThemeName } from '@/constants/theme';
 import { Listing } from '@/types';
 
 interface MapProps {
-  listings: Listing[];
+  listings: (Listing & { pinLabel?: string })[];
   onMarkerPress: (listing: Listing) => void;
   theme: ThemeName;
   userLocation?: { latitude: number; longitude: number } | null;

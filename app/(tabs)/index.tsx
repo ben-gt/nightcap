@@ -88,10 +88,30 @@ export default function ExploreScreen() {
     return result;
   }, [listings, query]);
 
+  // One entry per PROPERTY — its cheapest bookable room tonight. Room types
+  // share the property's coordinates, so per-room pins stack unusably; the
+  // pin/row price is the real cheapest room and opens that exact room
+  // ("+" marks properties with dearer rooms, reachable via Details/Browse).
+  const visibleProperties = useMemo(() => {
+    // Plain records ("Map" is the map component in this file).
+    const cheapest: Record<string, Listing> = {};
+    const roomCounts: Record<string, number> = {};
+    for (const l of visibleListings) {
+      roomCounts[l.propertyId] = (roomCounts[l.propertyId] ?? 0) + 1;
+      const cur = cheapest[l.propertyId];
+      if (!cur || l.pricePerNight < cur.pricePerNight) cheapest[l.propertyId] = l;
+    }
+    return Object.values(cheapest).map((l) => ({
+      ...l,
+      morePrices: (roomCounts[l.propertyId] ?? 1) > 1,
+      pinLabel: `$${l.pricePerNight}${(roomCounts[l.propertyId] ?? 1) > 1 ? '+' : ''}`,
+    }));
+  }, [visibleListings]);
+
   // List order: nearest first once we truly know where the user is,
   // otherwise cheapest first. Distances only exist with a real fix.
   const sortedListings = useMemo(() => {
-    const sorted = [...visibleListings];
+    const sorted = [...visibleProperties];
     if (location) {
       sorted.sort(
         (a, b) =>
@@ -102,7 +122,7 @@ export default function ExploreScreen() {
       sorted.sort((a, b) => a.pricePerNight - b.pricePerNight);
     }
     return sorted;
-  }, [visibleListings, location]);
+  }, [visibleProperties, location]);
 
   const getDistance = useCallback(
     (listing: Listing) =>
@@ -128,7 +148,7 @@ export default function ExploreScreen() {
             <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
             <Text style={styles.rowAddress} numberOfLines={1}>{item.address}</Text>
             <View style={styles.rowMeta}>
-              <Text style={styles.rowPrice}>${item.pricePerNight}</Text>
+              <Text style={styles.rowPrice}>{(item as any).morePrices ? 'from ' : ''}${item.pricePerNight}</Text>
               <Text style={styles.rowPerNight}>/night</Text>
               {item.rating != null && (item.reviewCount ?? 0) > 0 && (
                 <Text style={styles.rowRating}>★ {item.rating}</Text>
@@ -145,8 +165,8 @@ export default function ExploreScreen() {
 
   const countLine =
     query.trim().length > 0
-      ? `${visibleListings.length} ${visibleListings.length === 1 ? 'stay matches' : 'stays match'} “${query.trim()}”`
-      : `${visibleListings.length} stays available tonight`;
+      ? `${visibleProperties.length} ${visibleProperties.length === 1 ? 'place matches' : 'places match'} “${query.trim()}”`
+      : `${visibleProperties.length} places with rooms tonight`;
 
   return (
     <View style={styles.container}>
@@ -154,7 +174,7 @@ export default function ExploreScreen() {
           instant and keeps its position; the list simply covers it. */}
       <View style={styles.content}>
         <Map
-          listings={visibleListings}
+          listings={visibleProperties}
           onMarkerPress={(listing) => setSelectedListing(listing)}
           onReady={onMapReady}
           focus={focus}

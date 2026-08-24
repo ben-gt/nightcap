@@ -41,8 +41,11 @@ const CONTROL_CSS = `
   }
 `;
 
+/** A listing plus an optional pin label ("$55+" when a property has more room prices). */
+export type PinListing = Listing & { pinLabel?: string };
+
 interface MapProps {
-  listings: Listing[];
+  listings: PinListing[];
   onMarkerPress: (listing: Listing) => void;
   /** The active theme, for the tile layer (pin colours theme via CSS vars). */
   theme: ThemeName;
@@ -59,7 +62,7 @@ interface MapProps {
 const GEOLOCATION_ZOOM = 9;
 const READY_FALLBACK_MS = 6000;
 
-function createPriceIcon(L: any, price: number, available: boolean) {
+function createPriceIcon(L: any, label: string, available: boolean) {
   const textColor = available ? Colors.accent : Colors.textLo;
   const borderColor = available ? Colors.pinBorder : Colors.pinBorderMuted;
   const opacity = available ? '1' : '0.7';
@@ -80,7 +83,7 @@ function createPriceIcon(L: any, price: number, available: boolean) {
       cursor: pointer;
       opacity: ${opacity};
       transition: transform 0.15s;
-    ">$${price}</div>`,
+    ">${label}</div>`,
     iconSize: [52, 24],
     iconAnchor: [26, 12],
   });
@@ -252,7 +255,7 @@ export default function Map({
     listings.forEach((listing) => {
       const marker = leaflet
         .marker([listing.latitude, listing.longitude], {
-          icon: createPriceIcon(leaflet, listing.pricePerNight, listing.available),
+          icon: createPriceIcon(leaflet, listing.pinLabel ?? `$${listing.pricePerNight}`, listing.available),
         })
         .addTo(map);
       if (listing.available) {
