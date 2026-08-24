@@ -21,11 +21,12 @@ export const Colors = {
   textHi: '#F5EEDC',
   textMid: '#B8C0D0',
   // Muted text. Raised from #6B7389 (3.1–4.0:1) so it clears WCAG AA 4.5:1 on
-  // every surface it sits on: bg 6.25, bgElevated 5.60, bgElevatedHi 4.94.
-  textLo: '#8D95AA',
+  // every surface it sits on: bg 6.49, bgElevated 5.82, bgElevatedHi 5.13 and
+  // the amber accentMuted strip 4.66. Still clearly secondary to textMid (8.1).
+  textLo: '#9098AD',
   text: '#F5EEDC',
   textSecondary: '#B8C0D0',
-  textMuted: '#8D95AA',
+  textMuted: '#9098AD',
 
   // Border
   border: '#243049',
