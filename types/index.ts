@@ -99,6 +99,8 @@ export interface Booking {
   id: string;
   listingId: string;
   propertyId?: string;
+  /** SuperTokens user id of the account that made the reservation. */
+  userId: string;
   roomTypeId?: string;
   guestName: string;
   guestEmail: string;
@@ -107,6 +109,7 @@ export interface Booking {
   checkOut: string;
   totalPrice: number;
   status: 'pending' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled';
+  /** Amount due at the property on arrival. Nothing is charged in-app. */
   accessCode: string;
   createdAt: string;
 }

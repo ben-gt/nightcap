@@ -1,4 +1,4 @@
-import { Property, Booking } from '@/types';
+import { Property } from '@/types';
 
 export const mockProperties: Property[] = [
   {
@@ -350,38 +350,5 @@ export const mockProperties: Property[] = [
         available: false,
       },
     ],
-  },
-];
-
-export const mockBookings: Booking[] = [
-  {
-    id: 'b1',
-    listingId: 'p1-rt1',
-    propertyId: 'p1',
-    roomTypeId: 'rt1',
-    guestName: 'Dave Mitchell',
-    guestEmail: 'dave@example.com',
-    guestPhone: '0412345678',
-    checkIn: '2026-04-01',
-    checkOut: '2026-04-02',
-    totalPrice: 75,
-    status: 'confirmed',
-    accessCode: '7829',
-    createdAt: '2026-03-30T14:00:00Z',
-  },
-  {
-    id: 'b2',
-    listingId: 'p2-rt4',
-    propertyId: 'p2',
-    roomTypeId: 'rt4',
-    guestName: 'Sarah Chen',
-    guestEmail: 'sarah@example.com',
-    guestPhone: '0498765432',
-    checkIn: '2026-04-02',
-    checkOut: '2026-04-03',
-    totalPrice: 55,
-    status: 'pending',
-    accessCode: '4451',
-    createdAt: '2026-03-31T09:00:00Z',
   },
 ];

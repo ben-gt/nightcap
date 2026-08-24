@@ -9,7 +9,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { useStore } from '@/store';
+import { useShallow } from 'zustand/react/shallow';
+import { useStore, selectMyBookings } from '@/store';
+import AuthGate from '@/components/AuthGate';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { Booking, Listing } from '@/types';
 
@@ -86,8 +88,18 @@ function friendlyType(type: string): string {
 // ---------------------------------------------------------------------------
 
 export default function BookingsScreen() {
+  // Bookings belong to an account, so there is nothing to show while signed out.
+  return (
+    <AuthGate>
+      <MyStays />
+    </AuthGate>
+  );
+}
+
+function MyStays() {
   const router = useRouter();
-  const bookings = useStore((s) => s.bookings);
+  // Only the signed-in user's reservations — never another account's.
+  const bookings = useStore(useShallow(selectMyBookings));
   const listings = useStore((s) => s.listings);
 
   const sections = useMemo(() => {
