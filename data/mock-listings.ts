@@ -1,4 +1,4 @@
-import { Property, Booking } from '@/types';
+import { Property } from '@/types';
 
 export const mockProperties: Property[] = [
   {
@@ -19,8 +19,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Truck Parking', 'Laundry', '24/7 Access'],
     checkInTime: '24/7',
     checkOutTime: '11:00',
-    rating: 4.5,
-    reviewCount: 231,
     roomTypes: [
       {
         id: 'rt1',
@@ -102,8 +100,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', '24/7 Access', 'Security'],
     checkInTime: '24/7',
     checkOutTime: '24/7',
-    rating: 4.1,
-    reviewCount: 210,
     roomTypes: [
       {
         id: 'rt4',
@@ -161,8 +157,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Truck Parking', 'Restaurant', 'Laundry', 'Pet Friendly'],
     checkInTime: '24/7',
     checkOutTime: '11:00',
-    rating: 4.5,
-    reviewCount: 67,
     roomTypes: [
       {
         id: 'rt6',
@@ -244,8 +238,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Dump Station', 'Water', 'Camp Kitchen', 'Pet Friendly'],
     checkInTime: '24/7',
     checkOutTime: '12:00',
-    rating: 4.7,
-    reviewCount: 53,
     roomTypes: [
       {
         id: 'rt9',
@@ -299,8 +291,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Common Area'],
     checkInTime: '15:00',
     checkOutTime: '10:00',
-    rating: 4.8,
-    reviewCount: 34,
     roomTypes: [
       {
         id: 'rt11',
@@ -350,38 +340,5 @@ export const mockProperties: Property[] = [
         available: false,
       },
     ],
-  },
-];
-
-export const mockBookings: Booking[] = [
-  {
-    id: 'b1',
-    listingId: 'p1-rt1',
-    propertyId: 'p1',
-    roomTypeId: 'rt1',
-    guestName: 'Dave Mitchell',
-    guestEmail: 'dave@example.com',
-    guestPhone: '0412345678',
-    checkIn: '2026-04-01',
-    checkOut: '2026-04-02',
-    totalPrice: 75,
-    status: 'confirmed',
-    accessCode: '7829',
-    createdAt: '2026-03-30T14:00:00Z',
-  },
-  {
-    id: 'b2',
-    listingId: 'p2-rt4',
-    propertyId: 'p2',
-    roomTypeId: 'rt4',
-    guestName: 'Sarah Chen',
-    guestEmail: 'sarah@example.com',
-    guestPhone: '0498765432',
-    checkIn: '2026-04-02',
-    checkOut: '2026-04-03',
-    totalPrice: 55,
-    status: 'pending',
-    accessCode: '4451',
-    createdAt: '2026-03-31T09:00:00Z',
   },
 ];

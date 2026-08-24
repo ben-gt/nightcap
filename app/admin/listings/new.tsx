@@ -294,8 +294,6 @@ export default function NewListingScreen() {
       amenities: selectedAmenities,
       checkInTime,
       checkOutTime,
-      rating: 0,
-      reviewCount: 0,
       roomTypes,
     };
     addProperty(property);

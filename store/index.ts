@@ -7,7 +7,7 @@ import {
   BookingFormData,
   UserProfile,
 } from '@/types';
-import { mockProperties, mockBookings } from '@/data/mock-listings';
+import { mockProperties } from '@/data/mock-listings';
 
 // ── Derive flat listings from properties (one per room type) ──
 
@@ -49,6 +49,58 @@ function deriveListings(properties: Property[]): Listing[] {
   return listings;
 }
 
+// ── Persistence ──
+//
+// There is no booking backend yet, so reservations live on the device. Every
+// booking carries the id of the account that made it and the guest-facing
+// screens only ever read the current user's bookings (see selectMyBookings).
+// Only `bookings` is persisted; properties/listings are still the in-memory
+// mock catalogue and the user profile is re-hydrated from the session.
+
+// Hand-rolled rather than zustand/middleware's `persist`: its ESM build reads
+// `import.meta.env`, which the Metro web bundle cannot evaluate (it throws
+// "Cannot use 'import.meta' outside a module" at load and kills hydration).
+
+const BOOKINGS_STORAGE_KEY = 'nightcap.bookings.v1';
+
+interface PersistedBookings {
+  version: 1;
+  bookings: Booking[];
+}
+
+/** localStorage on web; nothing elsewhere (AsyncStorage is not installed). */
+function bookingsStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadBookings(): Booking[] {
+  try {
+    const raw = bookingsStorage()?.getItem(BOOKINGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Partial<PersistedBookings> | null;
+    if (!parsed || !Array.isArray(parsed.bookings)) return [];
+    // Drop anything that pre-dates user-scoped bookings (no owner => unusable).
+    return parsed.bookings.filter(
+      (b): b is Booking => !!b && typeof b.id === 'string' && typeof b.userId === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveBookings(bookings: Booking[]) {
+  try {
+    const payload: PersistedBookings = { version: 1, bookings };
+    bookingsStorage()?.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn('Could not persist bookings:', e);
+  }
+}
+
 // ── Store ──
 
 interface AppState {
@@ -64,6 +116,10 @@ interface AppState {
   setUser: (user: UserProfile) => void;
   clearUser: () => void;
   updateUser: (updates: Partial<UserProfile>) => void;
+  /**
+   * Reserve a room for the signed-in user. Nothing is charged: the guest pays
+   * the property on arrival. Throws if nobody is signed in.
+   */
   addBooking: (formData: BookingFormData, listing: Listing) => Booking;
   updateBookingStatus: (bookingId: string, status: Booking['status']) => void;
 
@@ -87,14 +143,14 @@ function generateAccessCode(): string {
   return Math.floor(1000 + Math.random() * 9000).toString();
 }
 
-export const useStore = create<AppState>((set, get) => {
+export const useStore = create<AppState>()((set, get) => {
   const initialProperties = mockProperties;
   const initialListings = deriveListings(initialProperties);
 
   return {
     properties: initialProperties,
     listings: initialListings,
-    bookings: mockBookings,
+    bookings: loadBookings(),
     selectedListing: null,
     userLocation: null,
     user: null,
@@ -109,6 +165,8 @@ export const useStore = create<AppState>((set, get) => {
       })),
 
     addBooking: (formData, listing) => {
+      const user = get().user;
+      if (!user) throw new Error('You need to be signed in to reserve a room.');
       const checkIn = new Date(formData.checkIn);
       const checkOut = new Date(formData.checkOut);
       const nights = Math.max(
@@ -118,6 +176,7 @@ export const useStore = create<AppState>((set, get) => {
 
       const booking: Booking = {
         id: `b${Date.now()}`,
+        userId: user.id,
         listingId: listing.id,
         propertyId: listing.propertyId,
         roomTypeId: listing.roomTypeId,
@@ -228,3 +287,26 @@ export const useStore = create<AppState>((set, get) => {
     },
   };
 });
+
+// Write-through: every change to `bookings` is saved so it survives a reload.
+useStore.subscribe((state, prev) => {
+  if (state.bookings !== prev.bookings) saveBookings(state.bookings);
+});
+
+// ── Selectors ──
+
+/** Bookings owned by the signed-in user (empty when signed out). */
+export function selectMyBookings(state: Pick<AppState, 'bookings' | 'user'>): Booking[] {
+  const userId = state.user?.id;
+  if (!userId) return [];
+  return state.bookings.filter((b) => b.userId === userId);
+}
+
+/** Look up one of the signed-in user's bookings by id; never another account's. */
+export function selectMyBooking(
+  state: Pick<AppState, 'bookings' | 'user'>,
+  id: string | undefined
+): Booking | undefined {
+  if (!id) return undefined;
+  return selectMyBookings(state).find((b) => b.id === id);
+}

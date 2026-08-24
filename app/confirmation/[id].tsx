@@ -3,14 +3,14 @@ import { StyleSheet, View, Text, ScrollView, Pressable, Platform, Linking } from
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useStore } from '@/store';
+import { useStore, selectMyBooking } from '@/store';
 import Button from '@/components/ui/Button';
 import { Colors, FontSize, Spacing, BorderRadius, Shadows } from '@/constants/theme';
 
 export default function ConfirmationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const booking = useStore((s) => s.bookings.find((b) => b.id === id));
+  const booking = useStore((s) => selectMyBooking(s, id));
   const listing = useStore((s) => s.listings.find((l) => l.id === booking?.listingId));
   const [codeCopied, setCodeCopied] = useState(false);
 
@@ -86,9 +86,12 @@ export default function ConfirmationScreen() {
         <DetailRow label="Check-out" value={formatDate(booking.checkOut)} />
         <View style={styles.divider} />
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Total Paid</Text>
+          <Text style={styles.detailLabel}>Total due at property</Text>
           <Text style={styles.totalValue}>${booking.totalPrice} AUD</Text>
         </View>
+        <Text style={styles.payAtPropertyNote}>
+          Pay the property directly when you arrive. Nothing has been charged.
+        </Text>
       </View>
 
       {/* Guest details */}
@@ -256,6 +259,12 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.border,
     marginVertical: Spacing.sm,
+  },
+  payAtPropertyNote: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+    lineHeight: 18,
+    marginTop: Spacing.xs,
   },
   idNote: {
     backgroundColor: Colors.surfaceLight,

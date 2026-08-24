@@ -30,13 +30,12 @@ function distanceKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-type SortOption = 'distance' | 'price-asc' | 'price-desc' | 'rating';
+type SortOption = 'distance' | 'price-asc' | 'price-desc';
 
 const sortLabels: Record<SortOption, string> = {
   distance: 'Nearest',
   'price-asc': 'Price: Low',
   'price-desc': 'Price: High',
-  rating: 'Top Rated',
 };
 
 const typeLabels: Record<PropertyType, string> = {
@@ -127,9 +126,6 @@ export default function ListingsScreen() {
         break;
       case 'price-desc':
         sorted.sort((a, b) => b.pricePerNight - a.pricePerNight);
-        break;
-      case 'rating':
-        sorted.sort((a, b) => b.rating - a.rating);
         break;
     }
 

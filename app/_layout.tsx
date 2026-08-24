@@ -53,6 +53,8 @@ export default function RootLayout() {
               <Stack.Screen name="listing/[id]" options={{ title: 'Details' }} />
               <Stack.Screen name="booking/[id]" options={{ title: 'Book' }} />
               <Stack.Screen name="confirmation/[id]" options={{ title: 'Confirmed', headerBackVisible: false }} />
+              <Stack.Screen name="terms" options={{ title: 'Terms of Service' }} />
+              <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
               <Stack.Screen name="admin" options={{ headerShown: false }} />
             </Stack>
           </AuthProvider>

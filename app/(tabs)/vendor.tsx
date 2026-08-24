@@ -46,7 +46,7 @@ export default function VendorScreen() {
               <StatCard value={String(stats.total)} label="Properties" />
               <StatCard value={String(stats.available)} label="Available" />
               <StatCard value={String(stats.activeBookings)} label="Active Stays" />
-              <StatCard value={`$${stats.revenue}`} label="Revenue" color={Colors.success} />
+              <StatCard value={`$${stats.revenue}`} label="Booked value" color={Colors.success} />
             </View>
 
             {/* Quick actions */}

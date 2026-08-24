@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   createCode,
@@ -46,6 +46,26 @@ function normalisePhone(input: string): string {
   if (cleaned.startsWith('+')) return cleaned;
   if (cleaned.startsWith('0')) return `+61${cleaned.slice(1)}`;
   return `+${cleaned}`;
+}
+
+/**
+ * Shown wherever an account can be created. Both sign-in paths create an
+ * account on first use, so both the phone and passkey steps render this.
+ */
+function ConsentNotice() {
+  return (
+    <Text style={styles.consent}>
+      By continuing you agree to our{' '}
+      <Link href="/terms" style={styles.consentLink}>
+        Terms
+      </Link>{' '}
+      and{' '}
+      <Link href="/privacy" style={styles.consentLink}>
+        Privacy Policy
+      </Link>
+      .
+    </Text>
+  );
 }
 
 export default function LoginScreen() {
@@ -327,6 +347,7 @@ export default function LoginScreen() {
               disabled={busy}
               style={styles.primaryBtn}
             />
+            <ConsentNotice />
           </>
         ) : step === 'passkey' ? (
           <>
@@ -375,6 +396,7 @@ export default function LoginScreen() {
               size="lg"
               style={styles.primaryBtn}
             />
+            <ConsentNotice />
             <View style={styles.secondaryRow}>
               <Pressable onPress={() => switchTo('phone')} disabled={busy}>
                 <Text style={styles.link}>Use phone instead</Text>
@@ -492,6 +514,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: Spacing.lg,
+  },
+  consent: {
+    color: Colors.textLo,
+    fontSize: FontSize.caption,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: Spacing.lg,
+  },
+  consentLink: {
+    color: Colors.accent,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   dividerRow: {
     flexDirection: 'row',
