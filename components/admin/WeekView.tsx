@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     borderRightColor: Colors.border,
   },
   gridLineToday: {
-    backgroundColor: 'rgba(232, 165, 48, 0.05)',
+    backgroundColor: Colors.accentFaint,
   },
 
   // Booking bars
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bookingBarText: {
-    color: Colors.bg,
+    color: Colors.black,
     fontSize: FontSize.caption,
     fontWeight: '700',
   },

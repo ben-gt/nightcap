@@ -343,7 +343,8 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
   },
   statusText: {
-    color: Colors.black,
+    // Badge fills flip light/dark with the theme; onAccent is the matching ink.
+    color: Colors.onAccent,
     fontSize: FontSize.xs,
     fontWeight: '700',
     textTransform: 'capitalize',

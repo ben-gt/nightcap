@@ -8,7 +8,7 @@ export default function AdminLayout() {
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: Colors.secondary },
-          headerTintColor: Colors.white,
+          headerTintColor: Colors.textHi,
           headerTitleStyle: { fontWeight: '700' },
           contentStyle: { backgroundColor: Colors.background },
         }}

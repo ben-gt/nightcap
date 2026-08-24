@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import { issueDoorCode } from '@/lib/doorCode';
+import { validateBookingForm, missingFieldsHint, profileBackfill, BookingField } from '@/lib/bookingForm';
 import { BookingFormData } from '@/types';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -25,28 +26,8 @@ export default function BookingScreen() {
   );
 }
 
-type Field = keyof BookingFormData;
-
-const REQUIRED_LABELS: Record<Field, string> = {
-  guestPhone: 'phone number',
-  guestName: 'name',
-  guestEmail: 'email',
-  checkIn: 'check-in date',
-  checkOut: 'check-out date',
-};
-
-/** Pure validation — the form is submittable only when this returns no errors. */
-function validateForm(form: BookingFormData): Partial<Record<Field, string>> {
-  const e: Partial<Record<Field, string>> = {};
-  const digits = form.guestPhone.replace(/\D/g, '');
-  if (!form.guestPhone.trim()) e.guestPhone = 'Enter a phone number so the property can reach you.';
-  else if (digits.length < 8) e.guestPhone = 'That phone number looks too short. Include the area code.';
-  if (!form.guestName.trim()) e.guestName = 'Enter the name the property should expect.';
-  if (!form.guestEmail.trim()) e.guestEmail = 'Enter an email so we can send your stay details.';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guestEmail.trim())) e.guestEmail = 'Check the email address — it should look like name@example.com.';
-  if (new Date(form.checkOut) <= new Date(form.checkIn)) e.checkOut = 'Check-out must be at least one night after check-in.';
-  return e;
-}
+// Validation shared with the home screen's quick-book sheet (lib/bookingForm).
+type Field = BookingField;
 
 function BookingContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -55,6 +36,7 @@ function BookingContent() {
   const user = useStore((s) => s.user);
   const addBooking = useStore((s) => s.addBooking);
   const setBookingCode = useStore((s) => s.setBookingCode);
+  const updateUser = useStore((s) => s.updateUser);
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -74,11 +56,10 @@ function BookingContent() {
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const allErrors = useMemo(() => validateForm(form), [form]);
+  const allErrors = useMemo(() => validateBookingForm(form), [form]);
   const isValid = Object.keys(allErrors).length === 0;
   const visible = (field: Field) => (touched[field] || attempted ? allErrors[field] : undefined);
   const touch = (field: Field) => setTouched((t) => (t[field] ? t : { ...t, [field]: true }));
-  const missing = (Object.keys(allErrors) as Field[]).map((f) => REQUIRED_LABELS[f]);
 
   if (!listing) {
     return (
@@ -111,6 +92,12 @@ function BookingContent() {
       // No payment is taken here: the reservation is written to the (persisted)
       // booking store and the guest pays the property on arrival.
       const booking = addBooking(form, listing!);
+      // Typed details fill any empty profile fields so the next reservation
+      // starts pre-filled (nothing already saved is overwritten).
+      if (user) {
+        const fill = profileBackfill(user, form);
+        if (fill) updateUser(fill);
+      }
       // Ask the server's lock service for the door code. If it fails the stay
       // still stands — the confirmation shows "code not available yet" with a
       // retry instead of inventing a code client-side.
@@ -231,7 +218,7 @@ function BookingContent() {
         />
         {!isValid && (
           <Text style={styles.ctaHint} testID="reserve-cta-hint">
-            Add your {missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`} to reserve.
+            {missingFieldsHint(allErrors)}
           </Text>
         )}
       </ScrollView>
