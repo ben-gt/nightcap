@@ -149,6 +149,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs, fontWeight: '700', paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xxs + 1, borderRadius: BorderRadius.sm, overflow: 'hidden',
   },
-  badgeAvailable: { backgroundColor: Colors.success + '22', color: Colors.success },
+  badgeAvailable: { backgroundColor: Colors.successBg, color: Colors.success },
   badgeUnavailable: { backgroundColor: Colors.bgElevatedHi, color: Colors.textLo },
 });

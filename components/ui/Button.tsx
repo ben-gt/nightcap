@@ -37,7 +37,7 @@ export default function Button({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'outline' || variant === 'ghost' ? Colors.accent : Colors.bg}
+          color={variant === 'outline' || variant === 'ghost' ? Colors.accent : variant === 'secondary' ? Colors.textHi : Colors.onAccent}
         />
       ) : (
         <Text style={[styles.text, styles[`text_${variant}`], styles[`textSize_${size}`]]}>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Bold',
   },
   text_primary: {
-    color: Colors.bg,
+    color: Colors.onAccent,
   },
   text_secondary: {
     color: Colors.textHi,

@@ -108,7 +108,7 @@ export default function ConfirmationScreen() {
           <Ionicons
             name={status.key === 'cancelled' ? 'close' : 'checkmark'}
             size={32}
-            color={Colors.white}
+            color={Colors.onSuccess}
           />
         </View>
         <Text style={styles.successTitle}>{heading}</Text>
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xs,
     marginBottom: Spacing.sm,
-    backgroundColor: 'rgba(232,165,48,0.14)',
+    backgroundColor: Colors.accentTint,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     minHeight: 36,
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.warning,
-    backgroundColor: 'rgba(251,191,36,0.10)',
+    backgroundColor: Colors.warningBg,
   },
   demoNoticeText: {
     color: Colors.warning,

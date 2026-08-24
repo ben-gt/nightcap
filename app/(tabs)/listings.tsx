@@ -253,7 +253,7 @@ export default function ListingsScreen() {
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  background: `linear-gradient(to right, rgba(20,29,50,0), ${Colors.bgElevated} 55%)`,
+                  background: `linear-gradient(to right, ${Colors.bgElevatedFade}, ${Colors.bgElevated} 55%)`,
                 }}
               />
             )}
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   searchInputFocused: {
     borderColor: Colors.accent,
-    boxShadow: '0 0 0 3px rgba(232, 165, 48, 0.28)',
+    boxShadow: `0 0 0 3px ${Colors.focusRing}`,
   },
   clearButton: {
     position: 'absolute',

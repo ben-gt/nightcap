@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   avatarInitials: {
-    color: Colors.bg,
+    color: Colors.onAccent,
     fontSize: FontSize.xl,
     fontWeight: '700',
   },

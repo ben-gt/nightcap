@@ -8,6 +8,7 @@ import { TamaguiProvider, Theme } from 'tamagui';
 import config from '../tamagui.config';
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/contexts/auth';
+import { ThemeProvider, useTheme } from '@/contexts/theme';
 import ToastHost from '@/components/Toast';
 
 export { ErrorBoundary } from 'expo-router';
@@ -17,6 +18,12 @@ export const unstable_settings = {
 };
 
 SplashScreen.preventAutoHideAsync();
+
+/** Status bar icons follow the active theme (light icons on dark, and vice versa). */
+function ThemedStatusBar() {
+  const { theme } = useTheme();
+  return <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -38,8 +45,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <TamaguiProvider config={config} defaultTheme="dark">
         <Theme name="dark">
+          <ThemeProvider>
           <AuthProvider>
-            <StatusBar style="light" />
+            <ThemedStatusBar />
             <Stack
               screenOptions={{
                 headerStyle: { backgroundColor: Colors.bgElevated },
@@ -62,6 +70,7 @@ export default function RootLayout() {
             </Stack>
             <ToastHost />
           </AuthProvider>
+          </ThemeProvider>
         </Theme>
       </TamaguiProvider>
     </GestureHandlerRootView>

@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   inputFocused: {
     borderColor: Colors.accent,
     backgroundColor: Colors.bgElevated,
-    boxShadow: '0 0 0 3px rgba(232, 165, 48, 0.28)',
+    boxShadow: `0 0 0 3px ${Colors.focusRing}`,
   },
   inputError: {
     borderColor: Colors.danger,

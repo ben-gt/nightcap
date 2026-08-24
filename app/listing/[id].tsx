@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: Spacing.md,
     right: Spacing.md,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: Colors.overlay,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   footerBookButtonText: {
-    color: Colors.bg,
+    color: Colors.onAccent,
     fontSize: FontSize.body,
     fontWeight: '800',
   },

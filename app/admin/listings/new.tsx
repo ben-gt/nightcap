@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
   stepDotDone: { borderColor: Colors.success, backgroundColor: Colors.success },
   stepNumber: { color: Colors.textLo, fontSize: FontSize.sm, fontWeight: '700' },
   stepNumberActive: { color: Colors.accent },
-  stepNumberDone: { color: Colors.white },
+  stepNumberDone: { color: Colors.onSuccess },
   stepLabel: { color: Colors.textLo, fontSize: FontSize.xs, fontWeight: '600' },
   stepLabelActive: { color: Colors.accent },
 
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
   chipText: { color: Colors.textMid, fontSize: FontSize.sm, fontWeight: '600' },
-  chipTextActive: { color: Colors.white },
+  chipTextActive: { color: Colors.onAccent },
 
   // Feature chips
   featureChipSmall: {
@@ -844,7 +844,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   addButtonDisabled: { opacity: 0.4 },
-  addButtonText: { color: Colors.white, fontSize: FontSize.h1, fontWeight: '700', lineHeight: 26 },
+  addButtonText: { color: Colors.onAccent, fontSize: FontSize.h1, fontWeight: '700', lineHeight: 26 },
 
   // Switch
   switchRow: {

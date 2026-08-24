@@ -189,7 +189,7 @@ const inputStyle: React.CSSProperties = {
   fontSize: '14px',
   fontFamily: 'inherit',
   width: '100%',
-  colorScheme: 'dark',
+  colorScheme: Colors.colorScheme,
 };
 
 const styles = StyleSheet.create({

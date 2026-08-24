@@ -46,9 +46,9 @@ const statusColors: Record<StayStatusKey, string> = {
   cancelled: Colors.danger,
 };
 
-/** Every badge background (accent, success, warning, danger, textLo) is light enough for dark text. */
+/** Badge fills are the semantic tokens, which are light in dark mode and dark in light mode — onAccent is the matching ink for both. */
 function badgeTextColor(_bg: string): string {
-  return Colors.bg;
+  return Colors.onAccent;
 }
 
 function formatDate(dateStr: string): {
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.warning,
-    backgroundColor: 'rgba(251,191,36,0.10)',
+    backgroundColor: Colors.warningBg,
   },
   demoNoticeText: {
     color: Colors.warning,
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actionPrimaryTextCurrent: {
-    color: Colors.bg,
+    color: Colors.onAccent,
   },
   actionSecondary: {
     flex: 1,
@@ -677,7 +677,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   emptyCtaText: {
-    color: Colors.bg,
+    color: Colors.onAccent,
     fontSize: FontSize.body,
     fontWeight: '700',
   },
