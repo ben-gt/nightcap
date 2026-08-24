@@ -183,7 +183,7 @@ export default function MonthView({
                         <Text style={styles.dates}>{b.checkIn} → {b.checkOut}</Text>
                         <View style={styles.cardFooter}>
                           <Text style={styles.price}>${b.totalPrice} AUD</Text>
-                          <Text style={styles.accessCode}>Code: {b.accessCode}</Text>
+                          <Text style={styles.accessCode}>Code: {b.accessCode ?? 'not issued'}</Text>
                         </View>
                         {next && (
                           <Pressable

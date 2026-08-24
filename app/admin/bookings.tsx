@@ -60,7 +60,7 @@ export default function AdminBookingsScreen() {
         <Text style={styles.dates}>{item.checkIn} → {item.checkOut}</Text>
         <View style={styles.cardFooter}>
           <Text style={styles.price}>${item.totalPrice} AUD</Text>
-          <Text style={styles.accessCode}>Code: {item.accessCode}</Text>
+          <Text style={styles.accessCode}>Code: {item.accessCode ?? 'not issued'}</Text>
         </View>
         {next && (
           <Pressable

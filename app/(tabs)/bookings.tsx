@@ -15,6 +15,7 @@ import { useStore, selectMyBookings } from '@/store';
 import AuthGate from '@/components/AuthGate';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 import { Booking, Listing } from '@/types';
+import { DEMO_CODE_NOTICE, CODE_UNAVAILABLE_NOTICE } from '@/constants/lock';
 import {
   StayPhase,
   StayStatusKey,
@@ -257,26 +258,50 @@ function MyStays() {
                 </View>
 
                 {/* Door code — same code the confirmation shows */}
-                {showCode && (
-                  <View style={[styles.codeStrip, status.codeActive && styles.codeStripActive]}>
-                    <Ionicons
-                      name="keypad-outline"
-                      size={18}
-                      color={status.codeActive ? Colors.accent : Colors.textMid}
-                    />
-                    <View style={styles.codeTextCol}>
-                      <Text style={styles.codeLabel}>DOOR CODE</Text>
-                      <Text style={styles.codeHint}>
-                        {status.codeActive
-                          ? 'Enter it on the keypad at your door'
-                          : 'Works from check-in until check-out'}
-                      </Text>
+                {showCode &&
+                  (item.accessCode ? (
+                    <View>
+                      <View style={[styles.codeStrip, status.codeActive && styles.codeStripActive]}>
+                        <Ionicons
+                          name="keypad-outline"
+                          size={18}
+                          color={status.codeActive ? Colors.accent : Colors.textMid}
+                        />
+                        <View style={styles.codeTextCol}>
+                          <Text style={styles.codeLabel}>DOOR CODE</Text>
+                          <Text style={styles.codeHint}>
+                            {status.codeActive
+                              ? 'Enter it on the keypad at your door'
+                              : 'Works from check-in until check-out'}
+                          </Text>
+                        </View>
+                        <Text style={[styles.codeValue, status.codeActive && styles.codeValueActive]}>
+                          {item.accessCode}
+                        </Text>
+                      </View>
+                      {/* Simulated-driver codes are labelled, everywhere, always.
+                          Driven by the flag on the record: it disappears by itself
+                          once a real lock driver issues the code. */}
+                      {item.codeSimulated && (
+                        <View style={styles.demoNotice} testID="demo-code-notice">
+                          <Ionicons name="flask-outline" size={13} color={Colors.warning} />
+                          <Text style={styles.demoNoticeText}>{DEMO_CODE_NOTICE}</Text>
+                        </View>
+                      )}
                     </View>
-                    <Text style={[styles.codeValue, status.codeActive && styles.codeValueActive]}>
-                      {item.accessCode}
-                    </Text>
-                  </View>
-                )}
+                  ) : (
+                    // Issuing failed at reserve time: be honest, point at the
+                    // retry on the stay details screen. Never show a stale code.
+                    <View style={styles.codeStrip} testID="door-code-missing">
+                      <Ionicons name="keypad-outline" size={18} color={Colors.textMid} />
+                      <View style={styles.codeTextCol}>
+                        <Text style={styles.codeLabel}>DOOR CODE</Text>
+                        <Text style={styles.codeHint}>
+                          {CODE_UNAVAILABLE_NOTICE} Open the stay to try again.
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
 
                 {/* Price row */}
                 <View style={styles.priceRow}>
@@ -479,6 +504,24 @@ const styles = StyleSheet.create({
   },
   codeValueActive: {
     color: Colors.accent,
+  },
+  demoNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+    backgroundColor: 'rgba(251,191,36,0.10)',
+  },
+  demoNoticeText: {
+    color: Colors.warning,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
+    flexShrink: 1,
   },
 
   // Dates

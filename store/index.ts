@@ -112,9 +112,16 @@ function loadBookings(): Booking[] {
     const parsed = JSON.parse(raw) as Partial<PersistedBookings> | null;
     if (!parsed || !Array.isArray(parsed.bookings)) return [];
     // Drop anything that pre-dates user-scoped bookings (no owner => unusable).
-    return parsed.bookings.filter(
-      (b): b is Booking => !!b && typeof b.id === 'string' && typeof b.userId === 'string'
-    );
+    return parsed.bookings
+      .filter(
+        (b): b is Booking => !!b && typeof b.id === 'string' && typeof b.userId === 'string'
+      )
+      // Migration: codes saved before the lock service existed were generated
+      // client-side and never opened anything. Mark them simulated so the UI
+      // labels them honestly instead of presenting them as real lock codes.
+      .map((b) =>
+        b.accessCode && b.codeSimulated === undefined ? { ...b, codeSimulated: true } : b
+      );
   } catch {
     return [];
   }
@@ -150,6 +157,15 @@ interface AppState {
    */
   addBooking: (formData: BookingFormData, listing: Listing) => Booking;
   updateBookingStatus: (bookingId: string, status: Booking['status']) => void;
+  /**
+   * Attach a server-issued door code to a stay. The `simulated` flag comes
+   * from the lock driver and is stored verbatim — it is the single source of
+   * truth for the demo-code notice.
+   */
+  setBookingCode: (
+    bookingId: string,
+    issued: { code: string; simulated: boolean; startsAt: string; endsAt: string }
+  ) => void;
 
   // Property management (admin)
   addProperty: (property: Property) => void;
@@ -165,10 +181,6 @@ interface AppState {
   addListing: (listing: Listing) => void;
   updateListing: (id: string, updates: Partial<Listing>) => void;
   deleteListing: (id: string) => void;
-}
-
-function generateAccessCode(): string {
-  return Math.floor(1000 + Math.random() * 9000).toString();
 }
 
 export const useStore = create<AppState>()((set, get) => {
@@ -220,7 +232,9 @@ export const useStore = create<AppState>()((set, get) => {
         checkOut: formData.checkOut,
         totalPrice: listing.pricePerNight * nights,
         status: 'confirmed',
-        accessCode: generateAccessCode(),
+        // No accessCode yet: the door code comes from the server's lock
+        // service (see lib/doorCode.ts). Until it arrives the UI says so —
+        // codes are never invented client-side.
         createdAt: new Date().toISOString(),
       };
 
@@ -231,6 +245,21 @@ export const useStore = create<AppState>()((set, get) => {
     updateBookingStatus: (bookingId, status) =>
       set((state) => ({
         bookings: state.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
+      })),
+
+    setBookingCode: (bookingId, issued) =>
+      set((state) => ({
+        bookings: state.bookings.map((b) =>
+          b.id === bookingId
+            ? {
+                ...b,
+                accessCode: issued.code,
+                codeSimulated: issued.simulated,
+                codeStartsAt: issued.startsAt,
+                codeEndsAt: issued.endsAt,
+              }
+            : b
+        ),
       })),
 
     // ── Property CRUD ──

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '@/store';
 import { useAuth } from '@/contexts/auth';
+import { issueDoorCode } from '@/lib/doorCode';
 import { BookingFormData } from '@/types';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -53,6 +54,7 @@ function BookingContent() {
   const listing = useStore((s) => s.listings.find((l) => l.id === id));
   const user = useStore((s) => s.user);
   const addBooking = useStore((s) => s.addBooking);
+  const setBookingCode = useStore((s) => s.setBookingCode);
 
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -100,7 +102,7 @@ function BookingContent() {
   );
   const total = listing.pricePerNight * nights;
 
-  function handleReserve() {
+  async function handleReserve() {
     setAttempted(true);
     if (!isValid) return;
     setSubmitError(null);
@@ -109,6 +111,15 @@ function BookingContent() {
       // No payment is taken here: the reservation is written to the (persisted)
       // booking store and the guest pays the property on arrival.
       const booking = addBooking(form, listing!);
+      // Ask the server's lock service for the door code. If it fails the stay
+      // still stands — the confirmation shows "code not available yet" with a
+      // retry instead of inventing a code client-side.
+      try {
+        const issued = await issueDoorCode(booking);
+        setBookingCode(booking.id, issued);
+      } catch (codeError) {
+        console.warn('Door code could not be issued yet:', codeError);
+      }
       // `new=1` makes the confirmation terminal (no back arrow to this form).
       router.replace(`/confirmation/${booking.id}?new=1`);
     } catch (e: any) {
