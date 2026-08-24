@@ -9,42 +9,13 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useStore } from '@/store';
+import { useRouter } from 'expo-router';
+import { useShallow } from 'zustand/react/shallow';
+import { useStore, selectMyBookings } from '@/store';
 import { useAuth } from '@/contexts/auth';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
-import { UserProfile } from '@/types';
-
-type StatusVariant = 'success' | 'warning' | 'error' | 'muted';
-
-const identityLabels: Record<UserProfile['identityStatus'], { label: string; variant: StatusVariant }> = {
-  unverified: { label: 'Not Verified', variant: 'error' },
-  pending: { label: 'Pending Review', variant: 'warning' },
-  verified: { label: 'Verified', variant: 'success' },
-};
-
-const paymentLabels: Record<UserProfile['paymentStatus'], { label: string; variant: StatusVariant }> = {
-  none: { label: 'No Payment Method', variant: 'error' },
-  pending: { label: 'Setup In Progress', variant: 'warning' },
-  active: { label: 'Active', variant: 'success' },
-};
-
-const badgeColors: Record<StatusVariant, string> = {
-  success: Colors.success,
-  warning: Colors.warning,
-  error: Colors.danger,
-  muted: Colors.textLo,
-};
-
-function StatusBadge({ label, variant }: { label: string; variant: StatusVariant }) {
-  return (
-    <View style={[styles.badge, { backgroundColor: Colors.accentMuted, borderColor: Colors.accentMuted }]}>
-      <View style={[styles.badgeDot, { backgroundColor: badgeColors[variant] }]} />
-      <Text style={[styles.badgeText, { color: badgeColors[variant] }]}>{label}</Text>
-    </View>
-  );
-}
 
 function NavRow({
   icon,
@@ -81,9 +52,11 @@ function NavRow({
 }
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useStore((s) => s.user);
   const updateUser = useStore((s) => s.updateUser);
-  const bookings = useStore((s) => s.bookings);
+  // Same user-scoped source My Stays uses — never a global or hardcoded count.
+  const myBookings = useStore(useShallow(selectMyBookings));
   const { login, logout, isLoading, authError } = useAuth();
 
   const [editing, setEditing] = useState(false);
@@ -129,9 +102,9 @@ export default function ProfileScreen() {
   }
 
   // ── Signed-in helpers ─────────────────────────────────────────────
-  const identity = identityLabels[user.identityStatus];
-  const payment = paymentLabels[user.paymentStatus];
-  const myBookingsCount = bookings.filter((b) => b.status !== 'cancelled').length;
+  const myBookingsCount = myBookings.filter((b) => b.status !== 'cancelled').length;
+  // Derived from the session, not a claim about verification.
+  const signInMethod = user.phone ? 'Phone' : 'Passkey';
 
   function handleSave() {
     updateUser({ name: name.trim(), email: email.trim(), phone: phone.trim() });
@@ -222,83 +195,6 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      {/* Identity verification */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Identity Verification</Text>
-        <View style={styles.card}>
-          <View style={styles.statusRow}>
-            <View style={styles.statusInfo}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={badgeColors[identity.variant]} />
-              <Text style={styles.statusLabel}>ID Check</Text>
-            </View>
-            <StatusBadge label={identity.label} variant={identity.variant} />
-          </View>
-          {user.identityStatus === 'unverified' && (
-            <Button
-              title="Verify Identity"
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                confirmAction('Verify Identity', 'This will start the identity verification process.', () =>
-                  updateUser({ identityStatus: 'pending' }),
-                )
-              }
-              style={{ marginTop: Spacing.md }}
-            />
-          )}
-          {user.identityStatus === 'pending' && (
-            <Text style={styles.hint}>
-              Your documents are being reviewed. This usually takes 1-2 business days.
-            </Text>
-          )}
-        </View>
-      </View>
-
-      {/* Payment method */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Payment</Text>
-        <View style={styles.card}>
-          <View style={styles.statusRow}>
-            <View style={styles.statusInfo}>
-              <Ionicons name="card-outline" size={22} color={badgeColors[payment.variant]} />
-              <Text style={styles.statusLabel}>
-                {user.paymentStatus === 'active' && user.paymentLast4
-                  ? `Visa ending ${user.paymentLast4}`
-                  : 'Payment Method'}
-              </Text>
-            </View>
-            <StatusBadge label={payment.label} variant={payment.variant} />
-          </View>
-          {user.paymentStatus === 'none' && (
-            <Button
-              title="Add Payment Method"
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                confirmAction('Add Payment', 'This will open the Airwallex payment setup.', () =>
-                  updateUser({ paymentStatus: 'pending' }),
-                )
-              }
-              style={{ marginTop: Spacing.md }}
-            />
-          )}
-          {user.paymentStatus === 'active' && (
-            <Pressable
-              style={{ marginTop: Spacing.sm }}
-              onPress={() =>
-                confirmAction(
-                  'Remove Card',
-                  'Remove your payment method? You can add a new one later.',
-                  () => updateUser({ paymentStatus: 'none', paymentLast4: undefined }),
-                )
-              }
-            >
-              <Text style={styles.dangerLink}>Remove card</Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
-
       {/* Activity stats */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Activity</Text>
@@ -308,12 +204,8 @@ export default function ProfileScreen() {
             <Text style={styles.statLabel}>Bookings</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>
-              {user.identityStatus === 'verified' && user.paymentStatus === 'active'
-                ? 'Ready'
-                : 'Incomplete'}
-            </Text>
-            <Text style={styles.statLabel}>Account</Text>
+            <Text style={styles.statValue}>{signInMethod}</Text>
+            <Text style={styles.statLabel}>Sign-in</Text>
           </View>
         </View>
       </View>
@@ -322,14 +214,6 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Settings</Text>
         <View style={styles.navCard}>
-          <NavRow
-            icon="card-outline"
-            label="Payment methods"
-            onPress={() =>
-              confirmAction('Payment Methods', 'Payment management coming soon.', () => {})
-            }
-          />
-          <View style={styles.navDivider} />
           <NavRow
             icon="heart-outline"
             label="Saved places"
@@ -357,9 +241,13 @@ export default function ProfileScreen() {
           <NavRow
             icon="document-text-outline"
             label="Terms"
-            onPress={() =>
-              confirmAction('Terms', 'Terms and conditions coming soon.', () => {})
-            }
+            onPress={() => router.push('/terms')}
+          />
+          <View style={styles.navDivider} />
+          <NavRow
+            icon="shield-outline"
+            label="Privacy Policy"
+            onPress={() => router.push('/privacy')}
           />
           <View style={styles.navDivider} />
           <NavRow
@@ -553,24 +441,6 @@ const styles = StyleSheet.create({
   },
 
   // ── Badge ───────────────────────────────────────────────────────
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.pill,
-    borderWidth: 1,
-  },
-  badgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  badgeText: {
-    fontSize: FontSize.caption,
-    fontWeight: '600',
-  },
 
   // ── Stats ───────────────────────────────────────────────────────
   statsRow: {
