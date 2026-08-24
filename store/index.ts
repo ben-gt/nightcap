@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 import {
   Listing,
   Property,
@@ -58,21 +57,48 @@ function deriveListings(properties: Property[]): Listing[] {
 // Only `bookings` is persisted; properties/listings are still the in-memory
 // mock catalogue and the user profile is re-hydrated from the session.
 
+// Hand-rolled rather than zustand/middleware's `persist`: its ESM build reads
+// `import.meta.env`, which the Metro web bundle cannot evaluate (it throws
+// "Cannot use 'import.meta' outside a module" at load and kills hydration).
+
 const BOOKINGS_STORAGE_KEY = 'nightcap.bookings.v1';
 
-/** localStorage on web; a no-op store elsewhere (AsyncStorage is not installed). */
-function bookingsStorage() {
-  if (typeof localStorage !== 'undefined') return localStorage;
-  const memory = new Map<string, string>();
-  return {
-    getItem: (k: string) => memory.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      memory.set(k, v);
-    },
-    removeItem: (k: string) => {
-      memory.delete(k);
-    },
-  };
+interface PersistedBookings {
+  version: 1;
+  bookings: Booking[];
+}
+
+/** localStorage on web; nothing elsewhere (AsyncStorage is not installed). */
+function bookingsStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadBookings(): Booking[] {
+  try {
+    const raw = bookingsStorage()?.getItem(BOOKINGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Partial<PersistedBookings> | null;
+    if (!parsed || !Array.isArray(parsed.bookings)) return [];
+    // Drop anything that pre-dates user-scoped bookings (no owner => unusable).
+    return parsed.bookings.filter(
+      (b): b is Booking => !!b && typeof b.id === 'string' && typeof b.userId === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveBookings(bookings: Booking[]) {
+  try {
+    const payload: PersistedBookings = { version: 1, bookings };
+    bookingsStorage()?.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn('Could not persist bookings:', e);
+  }
 }
 
 // ── Store ──
@@ -117,167 +143,155 @@ function generateAccessCode(): string {
   return Math.floor(1000 + Math.random() * 9000).toString();
 }
 
-export const useStore = create<AppState>()(
-  persist(
-    (set, get) => {
-      const initialProperties = mockProperties;
-      const initialListings = deriveListings(initialProperties);
+export const useStore = create<AppState>()((set, get) => {
+  const initialProperties = mockProperties;
+  const initialListings = deriveListings(initialProperties);
 
-      return {
-        properties: initialProperties,
-        listings: initialListings,
-        bookings: [],
-        selectedListing: null,
-        userLocation: null,
-        user: null,
+  return {
+    properties: initialProperties,
+    listings: initialListings,
+    bookings: loadBookings(),
+    selectedListing: null,
+    userLocation: null,
+    user: null,
 
-        setUserLocation: (location) => set({ userLocation: location }),
-        setSelectedListing: (listing) => set({ selectedListing: listing }),
-        setUser: (user) => set({ user }),
-        clearUser: () => set({ user: null }),
-        updateUser: (updates) =>
-          set((state) => ({
-            user: state.user ? { ...state.user, ...updates } : null,
-          })),
+    setUserLocation: (location) => set({ userLocation: location }),
+    setSelectedListing: (listing) => set({ selectedListing: listing }),
+    setUser: (user) => set({ user }),
+    clearUser: () => set({ user: null }),
+    updateUser: (updates) =>
+      set((state) => ({
+        user: state.user ? { ...state.user, ...updates } : null,
+      })),
 
-        addBooking: (formData, listing) => {
-          const user = get().user;
-          if (!user) throw new Error('You need to be signed in to reserve a room.');
-          const checkIn = new Date(formData.checkIn);
-          const checkOut = new Date(formData.checkOut);
-          const nights = Math.max(
-            1,
-            Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24))
-          );
+    addBooking: (formData, listing) => {
+      const user = get().user;
+      if (!user) throw new Error('You need to be signed in to reserve a room.');
+      const checkIn = new Date(formData.checkIn);
+      const checkOut = new Date(formData.checkOut);
+      const nights = Math.max(
+        1,
+        Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24))
+      );
 
-          const booking: Booking = {
-            id: `b${Date.now()}`,
-            userId: user.id,
-            listingId: listing.id,
-            propertyId: listing.propertyId,
-            roomTypeId: listing.roomTypeId,
-            guestName: formData.guestName,
-            guestEmail: formData.guestEmail,
-            guestPhone: formData.guestPhone,
-            checkIn: formData.checkIn,
-            checkOut: formData.checkOut,
-            totalPrice: listing.pricePerNight * nights,
-            status: 'confirmed',
-            accessCode: generateAccessCode(),
-            createdAt: new Date().toISOString(),
-          };
-
-          set((state) => ({ bookings: [...state.bookings, booking] }));
-          return booking;
-        },
-
-        updateBookingStatus: (bookingId, status) =>
-          set((state) => ({
-            bookings: state.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
-          })),
-
-        // ── Property CRUD ──
-
-        addProperty: (property) =>
-          set((state) => {
-            const properties = [...state.properties, property];
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        updateProperty: (id, updates) =>
-          set((state) => {
-            const properties = state.properties.map((p) =>
-              p.id === id ? { ...p, ...updates } : p
-            );
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        deleteProperty: (id) =>
-          set((state) => {
-            const properties = state.properties.filter((p) => p.id !== id);
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        // ── Room type CRUD ──
-
-        addRoomType: (propertyId, roomType) =>
-          set((state) => {
-            const properties = state.properties.map((p) =>
-              p.id === propertyId ? { ...p, roomTypes: [...p.roomTypes, roomType] } : p
-            );
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        updateRoomType: (propertyId, roomTypeId, updates) =>
-          set((state) => {
-            const properties = state.properties.map((p) =>
-              p.id === propertyId
-                ? {
-                    ...p,
-                    roomTypes: p.roomTypes.map((rt) =>
-                      rt.id === roomTypeId ? { ...rt, ...updates } : rt
-                    ),
-                  }
-                : p
-            );
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        deleteRoomType: (propertyId, roomTypeId) =>
-          set((state) => {
-            const properties = state.properties.map((p) =>
-              p.id === propertyId
-                ? { ...p, roomTypes: p.roomTypes.filter((rt) => rt.id !== roomTypeId) }
-                : p
-            );
-            return { properties, listings: deriveListings(properties) };
-          }),
-
-        // ── Backward-compat shims (used by existing pages until fully migrated) ──
-
-        addListing: (_listing) => {
-          // No-op: use addProperty + addRoomType instead
-        },
-
-        updateListing: (id, updates) => {
-          // Parse composite id: propertyId-roomTypeId
-          const parts = id.split('-');
-          if (parts.length >= 2) {
-            const propertyId = parts[0];
-            const roomTypeId = parts.slice(1).join('-');
-            const rtUpdates: Partial<RoomType> = {};
-            if (updates.available !== undefined) rtUpdates.available = updates.available;
-            if (Object.keys(rtUpdates).length > 0) {
-              get().updateRoomType(propertyId, roomTypeId, rtUpdates);
-            }
-          }
-        },
-
-        deleteListing: (id) => {
-          const parts = id.split('-');
-          if (parts.length >= 2) {
-            const propertyId = parts[0];
-            const roomTypeId = parts.slice(1).join('-');
-            get().deleteRoomType(propertyId, roomTypeId);
-          }
-        },
+      const booking: Booking = {
+        id: `b${Date.now()}`,
+        userId: user.id,
+        listingId: listing.id,
+        propertyId: listing.propertyId,
+        roomTypeId: listing.roomTypeId,
+        guestName: formData.guestName,
+        guestEmail: formData.guestEmail,
+        guestPhone: formData.guestPhone,
+        checkIn: formData.checkIn,
+        checkOut: formData.checkOut,
+        totalPrice: listing.pricePerNight * nights,
+        status: 'confirmed',
+        accessCode: generateAccessCode(),
+        createdAt: new Date().toISOString(),
       };
+
+      set((state) => ({ bookings: [...state.bookings, booking] }));
+      return booking;
     },
-    {
-      name: BOOKINGS_STORAGE_KEY,
-      storage: createJSONStorage(bookingsStorage),
-      partialize: (state) => ({ bookings: state.bookings }),
-      // Drop anything that pre-dates user-scoped bookings (no owner => unusable).
-      merge: (persisted, current) => {
-        const saved = (persisted as Partial<AppState> | undefined)?.bookings;
-        const bookings = Array.isArray(saved)
-          ? saved.filter((b): b is Booking => !!b && typeof b.userId === 'string' && !!b.id)
-          : [];
-        return { ...current, bookings };
-      },
-    }
-  )
-);
+
+    updateBookingStatus: (bookingId, status) =>
+      set((state) => ({
+        bookings: state.bookings.map((b) => (b.id === bookingId ? { ...b, status } : b)),
+      })),
+
+    // ── Property CRUD ──
+
+    addProperty: (property) =>
+      set((state) => {
+        const properties = [...state.properties, property];
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    updateProperty: (id, updates) =>
+      set((state) => {
+        const properties = state.properties.map((p) =>
+          p.id === id ? { ...p, ...updates } : p
+        );
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    deleteProperty: (id) =>
+      set((state) => {
+        const properties = state.properties.filter((p) => p.id !== id);
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    // ── Room type CRUD ──
+
+    addRoomType: (propertyId, roomType) =>
+      set((state) => {
+        const properties = state.properties.map((p) =>
+          p.id === propertyId ? { ...p, roomTypes: [...p.roomTypes, roomType] } : p
+        );
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    updateRoomType: (propertyId, roomTypeId, updates) =>
+      set((state) => {
+        const properties = state.properties.map((p) =>
+          p.id === propertyId
+            ? {
+                ...p,
+                roomTypes: p.roomTypes.map((rt) =>
+                  rt.id === roomTypeId ? { ...rt, ...updates } : rt
+                ),
+              }
+            : p
+        );
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    deleteRoomType: (propertyId, roomTypeId) =>
+      set((state) => {
+        const properties = state.properties.map((p) =>
+          p.id === propertyId
+            ? { ...p, roomTypes: p.roomTypes.filter((rt) => rt.id !== roomTypeId) }
+            : p
+        );
+        return { properties, listings: deriveListings(properties) };
+      }),
+
+    // ── Backward-compat shims (used by existing pages until fully migrated) ──
+
+    addListing: (_listing) => {
+      // No-op: use addProperty + addRoomType instead
+    },
+
+    updateListing: (id, updates) => {
+      // Parse composite id: propertyId-roomTypeId
+      const parts = id.split('-');
+      if (parts.length >= 2) {
+        const propertyId = parts[0];
+        const roomTypeId = parts.slice(1).join('-');
+        const rtUpdates: Partial<RoomType> = {};
+        if (updates.available !== undefined) rtUpdates.available = updates.available;
+        if (Object.keys(rtUpdates).length > 0) {
+          get().updateRoomType(propertyId, roomTypeId, rtUpdates);
+        }
+      }
+    },
+
+    deleteListing: (id) => {
+      const parts = id.split('-');
+      if (parts.length >= 2) {
+        const propertyId = parts[0];
+        const roomTypeId = parts.slice(1).join('-');
+        get().deleteRoomType(propertyId, roomTypeId);
+      }
+    },
+  };
+});
+
+// Write-through: every change to `bookings` is saved so it survives a reload.
+useStore.subscribe((state, prev) => {
+  if (state.bookings !== prev.bookings) saveBookings(state.bookings);
+});
 
 // ── Selectors ──
 
