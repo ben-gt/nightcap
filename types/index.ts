@@ -48,8 +48,9 @@ export interface Property {
   amenities: string[]; // property-level: Parking, Pool, Restaurant, etc.
   checkInTime: string;
   checkOutTime: string;
-  rating: number;
-  reviewCount: number;
+  /** Only present once real guest reviews exist. Never fabricate these. */
+  rating?: number;
+  reviewCount?: number;
   roomTypes: RoomType[];
 }
 
@@ -87,8 +88,9 @@ export interface Listing {
   available: boolean;
   checkInTime: string;
   checkOutTime: string;
-  rating: number;
-  reviewCount: number;
+  /** Only present once real guest reviews exist (see Property). */
+  rating?: number;
+  reviewCount?: number;
   type: PropertyType;
   roomCount: number;
 }
@@ -97,19 +99,19 @@ export interface Listing {
 
 export interface Booking {
   id: string;
-  listingId: string;
-  propertyId?: string;
   /** SuperTokens user id of the account that made the reservation. */
   userId: string;
+  listingId: string;
+  propertyId?: string;
   roomTypeId?: string;
   guestName: string;
   guestEmail: string;
   guestPhone: string;
   checkIn: string;
   checkOut: string;
+  /** Amount due at the property on arrival. Nothing is charged in-app. */
   totalPrice: number;
   status: 'pending' | 'confirmed' | 'checked-in' | 'completed' | 'cancelled';
-  /** Amount due at the property on arrival. Nothing is charged in-app. */
   accessCode: string;
   createdAt: string;
 }

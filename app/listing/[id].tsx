@@ -28,6 +28,8 @@ export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const listing = useStore((s) => s.listings.find((l) => l.id === id));
+  // Ratings are only shown when real review data exists — never placeholders.
+  const hasReviews = listing?.rating != null && (listing.reviewCount ?? 0) > 0;
   const userLocation = useStore((s) => s.userLocation);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -118,11 +120,13 @@ export default function ListingDetailScreen() {
                 </View>
               )}
             </View>
-            <View style={styles.ratingBadge}>
-              <Ionicons name="star" size={13} color={Colors.warning} style={{ marginRight: 3 }} />
-              <Text style={styles.ratingText}>{listing.rating}</Text>
-              <Text style={styles.reviewCountText}> ({listing.reviewCount})</Text>
-            </View>
+            {hasReviews && (
+              <View style={styles.ratingBadge}>
+                <Ionicons name="star" size={13} color={Colors.warning} style={{ marginRight: 3 }} />
+                <Text style={styles.ratingText}>{listing.rating}</Text>
+                <Text style={styles.reviewCountText}> ({listing.reviewCount})</Text>
+              </View>
+            )}
           </View>
 
           {/* Title */}
@@ -230,19 +234,23 @@ export default function ListingDetailScreen() {
           <View style={styles.section}>
             <View style={styles.reviewsHeader}>
               <Text style={styles.sectionTitle}>Reviews</Text>
-              <View style={styles.reviewsSummary}>
-                <Ionicons name="star" size={14} color={Colors.warning} style={{ marginRight: 3 }} />
-                <Text style={styles.reviewsSummaryText}>
-                  {listing.rating} ({listing.reviewCount} reviews)
+              {hasReviews && (
+                <View style={styles.reviewsSummary}>
+                  <Ionicons name="star" size={14} color={Colors.warning} style={{ marginRight: 3 }} />
+                  <Text style={styles.reviewsSummaryText}>
+                    {listing.rating} ({listing.reviewCount} reviews)
+                  </Text>
+                </View>
+              )}
+            </View>
+            {!hasReviews && (
+              <View style={styles.reviewsPlaceholder}>
+                <Ionicons name="chatbubbles-outline" size={24} color={Colors.textLo} />
+                <Text style={styles.reviewsPlaceholderText}>
+                  Reviews will appear here once guests share their experience.
                 </Text>
               </View>
-            </View>
-            <View style={styles.reviewsPlaceholder}>
-              <Ionicons name="chatbubbles-outline" size={24} color={Colors.textLo} />
-              <Text style={styles.reviewsPlaceholderText}>
-                Reviews will appear here once guests share their experience.
-              </Text>
-            </View>
+            )}
           </View>
         </View>
       </ScrollView>

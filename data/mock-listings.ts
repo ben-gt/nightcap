@@ -19,8 +19,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Truck Parking', 'Laundry', '24/7 Access'],
     checkInTime: '24/7',
     checkOutTime: '11:00',
-    rating: 4.5,
-    reviewCount: 231,
     roomTypes: [
       {
         id: 'rt1',
@@ -102,8 +100,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', '24/7 Access', 'Security'],
     checkInTime: '24/7',
     checkOutTime: '24/7',
-    rating: 4.1,
-    reviewCount: 210,
     roomTypes: [
       {
         id: 'rt4',
@@ -161,8 +157,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Truck Parking', 'Restaurant', 'Laundry', 'Pet Friendly'],
     checkInTime: '24/7',
     checkOutTime: '11:00',
-    rating: 4.5,
-    reviewCount: 67,
     roomTypes: [
       {
         id: 'rt6',
@@ -244,8 +238,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Dump Station', 'Water', 'Camp Kitchen', 'Pet Friendly'],
     checkInTime: '24/7',
     checkOutTime: '12:00',
-    rating: 4.7,
-    reviewCount: 53,
     roomTypes: [
       {
         id: 'rt9',
@@ -299,8 +291,6 @@ export const mockProperties: Property[] = [
     amenities: ['Parking', 'Common Area'],
     checkInTime: '15:00',
     checkOutTime: '10:00',
-    rating: 4.8,
-    reviewCount: 34,
     roomTypes: [
       {
         id: 'rt11',

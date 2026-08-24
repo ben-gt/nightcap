@@ -100,9 +100,11 @@ export default function ListingCard({ listing, onPress, compact, distanceKm }: L
             ${listing.pricePerNight}
             <Text style={styles.perNight}> /night</Text>
           </Text>
-          <Text style={styles.rating}>
-            ★ {listing.rating} ({listing.reviewCount})
-          </Text>
+          {listing.rating != null && (listing.reviewCount ?? 0) > 0 && (
+            <Text style={styles.rating}>
+              ★ {listing.rating} ({listing.reviewCount})
+            </Text>
+          )}
         </View>
       </View>
     </Pressable>

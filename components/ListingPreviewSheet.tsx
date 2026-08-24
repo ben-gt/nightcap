@@ -58,7 +58,9 @@ export default function ListingPreviewSheet({
           <View style={styles.priceRow}>
             <Text style={styles.price}>${listing.pricePerNight}</Text>
             <Text style={styles.perNight}>/night</Text>
-            <Text style={styles.rating}>  ★ {listing.rating}</Text>
+            {listing.rating != null && (listing.reviewCount ?? 0) > 0 && (
+              <Text style={styles.rating}>  ★ {listing.rating}</Text>
+            )}
           </View>
         </View>
       </Pressable>
