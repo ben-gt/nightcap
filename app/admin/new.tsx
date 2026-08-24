@@ -97,9 +97,15 @@ export default function NewListingScreen() {
         const next = { ...d, ...updates };
         if (user) {
           if (saveTimer.current) clearTimeout(saveTimer.current);
-          saveTimer.current = setTimeout(() => {
+          // Step changes save NOW: an interruption right after "Continue"
+          // must resume on the same step. Typing keeps a short debounce.
+          if ('step' in updates || 'images' in updates || 'rooms' in updates) {
             setSaveFailed(!saveDraft(user.id, next));
-          }, 300);
+          } else {
+            saveTimer.current = setTimeout(() => {
+              setSaveFailed(!saveDraft(user.id, next));
+            }, 300);
+          }
         }
         return next;
       });
