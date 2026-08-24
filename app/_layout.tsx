@@ -49,7 +49,8 @@ export default function RootLayout() {
                 animation: 'slide_from_right',
               }}
             >
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              {/* `title` is what the back arrow on pushed screens announces ("Home, back"). */}
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Home" }} />
               <Stack.Screen name="login" options={{ title: 'Sign In' }} />
               <Stack.Screen name="listing/[id]" options={{ title: 'Details' }} />
               <Stack.Screen name="booking/[id]" options={{ title: 'Reserve a room' }} />
