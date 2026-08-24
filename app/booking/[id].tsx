@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View, Text, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,10 +13,38 @@ import { Colors, FontSize, Spacing, BorderRadius } from '@/constants/theme';
 
 export default function BookingScreen() {
   return (
-    <AuthGate>
+    <AuthGate
+      icon="key"
+      title="Sign in to reserve"
+      message="Reserving takes under a minute. Sign in with your phone or a passkey and we'll bring you straight back to this room."
+      showBack
+    >
       <BookingContent />
     </AuthGate>
   );
+}
+
+type Field = keyof BookingFormData;
+
+const REQUIRED_LABELS: Record<Field, string> = {
+  guestPhone: 'phone number',
+  guestName: 'name',
+  guestEmail: 'email',
+  checkIn: 'check-in date',
+  checkOut: 'check-out date',
+};
+
+/** Pure validation — the form is submittable only when this returns no errors. */
+function validateForm(form: BookingFormData): Partial<Record<Field, string>> {
+  const e: Partial<Record<Field, string>> = {};
+  const digits = form.guestPhone.replace(/\D/g, '');
+  if (!form.guestPhone.trim()) e.guestPhone = 'Enter a phone number so the property can reach you.';
+  else if (digits.length < 8) e.guestPhone = 'That phone number looks too short. Include the area code.';
+  if (!form.guestName.trim()) e.guestName = 'Enter the name the property should expect.';
+  if (!form.guestEmail.trim()) e.guestEmail = 'Enter an email so we can send your stay details.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guestEmail.trim())) e.guestEmail = 'Check the email address — it should look like name@example.com.';
+  if (new Date(form.checkOut) <= new Date(form.checkIn)) e.checkOut = 'Check-out must be at least one night after check-in.';
+  return e;
 }
 
 function BookingContent() {
@@ -36,14 +64,32 @@ function BookingContent() {
     guestEmail: user?.email ?? '',
     guestPhone: user?.phone ?? '',
   });
-  const [errors, setErrors] = useState<Partial<BookingFormData>>({});
+  // Errors only appear for fields the user has touched (or after a submit
+  // attempt) so the form doesn't open covered in red, but the CTA is disabled
+  // from the start until everything required is filled in.
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const allErrors = useMemo(() => validateForm(form), [form]);
+  const isValid = Object.keys(allErrors).length === 0;
+  const visible = (field: Field) => (touched[field] || attempted ? allErrors[field] : undefined);
+  const touch = (field: Field) => setTouched((t) => (t[field] ? t : { ...t, [field]: true }));
+  const missing = (Object.keys(allErrors) as Field[]).map((f) => REQUIRED_LABELS[f]);
 
   if (!listing) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Listing not found.</Text>
+        <Text style={styles.errorText}>
+          We couldn't find that room — it may no longer be listed.
+        </Text>
+        <Button
+          title="Browse all stays"
+          variant="outline"
+          onPress={() => router.replace('/(tabs)/listings')}
+          style={{ alignSelf: 'center', marginTop: Spacing.md }}
+        />
       </View>
     );
   }
@@ -54,25 +100,17 @@ function BookingContent() {
   );
   const total = listing.pricePerNight * nights;
 
-  function validate(): boolean {
-    const e: Partial<BookingFormData> = {};
-    if (!form.guestName.trim()) e.guestName = 'Name is required';
-    if (!form.guestEmail.trim() || !form.guestEmail.includes('@')) e.guestEmail = 'Valid email required';
-    if (!form.guestPhone.trim()) e.guestPhone = 'Phone number required';
-    if (new Date(form.checkOut) <= new Date(form.checkIn)) e.checkOut = 'Check-out must be after check-in';
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  }
-
   function handleReserve() {
-    if (!validate()) return;
+    setAttempted(true);
+    if (!isValid) return;
     setSubmitError(null);
     setLoading(true);
     try {
       // No payment is taken here: the reservation is written to the (persisted)
       // booking store and the guest pays the property on arrival.
       const booking = addBooking(form, listing!);
-      router.replace(`/confirmation/${booking.id}`);
+      // `new=1` makes the confirmation terminal (no back arrow to this form).
+      router.replace(`/confirmation/${booking.id}?new=1`);
     } catch (e: any) {
       setSubmitError(e?.message ?? 'Could not save your reservation. Please try again.');
       setLoading(false);
@@ -103,36 +141,47 @@ function BookingContent() {
           checkOut={form.checkOut}
           onChangeCheckIn={(v) => setForm((f) => ({ ...f, checkIn: v }))}
           onChangeCheckOut={(v) => setForm((f) => ({ ...f, checkOut: v }))}
-          error={errors.checkOut}
+          error={allErrors.checkOut}
         />
 
         {/* Guest details */}
-        <Text style={styles.sectionTitle}>Your Details</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Your details</Text>
+          <Text style={styles.requiredLegend}>
+            <Text style={styles.requiredStar}>*</Text> Required
+          </Text>
+        </View>
 
         <Input
           label="Phone"
+          required
           value={form.guestPhone}
           onChangeText={(v) => setForm((f) => ({ ...f, guestPhone: v }))}
+          onBlur={() => touch('guestPhone')}
           placeholder="e.g. 0412 345 678"
-          error={errors.guestPhone}
+          error={visible('guestPhone')}
           keyboardType="phone-pad"
           icon={<Ionicons name="call-outline" size={18} color={Colors.textLo} />}
         />
         <Input
-          label="Full Name"
+          label="Full name"
+          required
           value={form.guestName}
           onChangeText={(v) => setForm((f) => ({ ...f, guestName: v }))}
+          onBlur={() => touch('guestName')}
           placeholder="e.g. Dave Mitchell"
-          error={errors.guestName}
+          error={visible('guestName')}
           autoCapitalize="words"
           icon={<Ionicons name="person-outline" size={18} color={Colors.textLo} />}
         />
         <Input
           label="Email"
+          required
           value={form.guestEmail}
           onChangeText={(v) => setForm((f) => ({ ...f, guestEmail: v }))}
+          onBlur={() => touch('guestEmail')}
           placeholder="e.g. dave@email.com"
-          error={errors.guestEmail}
+          error={visible('guestEmail')}
           keyboardType="email-address"
           autoCapitalize="none"
           icon={<Ionicons name="mail-outline" size={18} color={Colors.textLo} />}
@@ -166,8 +215,14 @@ function BookingContent() {
           title="Reserve — pay at property"
           onPress={handleReserve}
           loading={loading}
+          disabled={!isValid}
           size="lg"
         />
+        {!isValid && (
+          <Text style={styles.ctaHint} testID="reserve-cta-hint">
+            Add your {missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`} to reserve.
+          </Text>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -227,11 +282,30 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: '700',
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: Spacing.md,
+  },
   sectionTitle: {
     color: Colors.text,
     fontSize: FontSize.lg,
     fontWeight: '700',
-    marginBottom: Spacing.md,
+  },
+  requiredLegend: {
+    color: Colors.textMuted,
+    fontSize: FontSize.xs,
+  },
+  requiredStar: {
+    color: Colors.accent,
+    fontWeight: '700',
+  },
+  ctaHint: {
+    color: Colors.textMuted,
+    fontSize: FontSize.sm,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
   },
   totalCard: {
     backgroundColor: Colors.surface,

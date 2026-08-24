@@ -12,6 +12,7 @@ import WebAuthn from 'supertokens-web-js/recipe/webauthn';
 import { useAuth } from '@/contexts/auth';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { toast } from '@/components/Toast';
 import { Colors, FontSize, Spacing } from '@/constants/theme';
 
 type Step = 'phone' | 'otp' | 'passkey';
@@ -99,7 +100,16 @@ export default function LoginScreen() {
     }
   }, [step, passkeySupport]);
 
-  function finish() {
+  /**
+   * Leave the login screen and tell the user it worked. Without this the app
+   * just lands back on the map with no sign anything happened.
+   */
+  function finish(kind: 'signed-in' | 'account-created') {
+    if (kind === 'account-created') {
+      toast.show('Welcome to Roadside Rooms', 'Your account is ready. Find a room and reserve it in a tap.');
+    } else {
+      toast.show('Signed in', 'Your stays and door codes are ready when you need them.');
+    }
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -141,7 +151,7 @@ export default function LoginScreen() {
       const res = await consumeCode({ userInputCode: code.trim() });
       if (res.status === 'OK') {
         await refreshUser();
-        finish();
+        finish(res.createdNewRecipeUser ? 'account-created' : 'signed-in');
         return;
       }
       if (res.status === 'INCORRECT_USER_INPUT_CODE_ERROR') {
@@ -209,7 +219,7 @@ export default function LoginScreen() {
       switch (res.status) {
         case 'OK':
           await refreshUser();
-          finish();
+          finish('account-created');
           return;
         case 'WEBAUTHN_NOT_SUPPORTED':
           setError("This browser doesn't support passkeys. Sign in with your phone instead.");
@@ -262,7 +272,7 @@ export default function LoginScreen() {
       switch (res.status) {
         case 'OK':
           await refreshUser();
-          finish();
+          finish('signed-in');
           return;
         case 'WEBAUTHN_NOT_SUPPORTED':
           setError("This browser doesn't support passkeys. Sign in with your phone instead.");
@@ -271,7 +281,7 @@ export default function LoginScreen() {
           setError(describePasskeyError(res.error, 'use'));
           return;
         case 'INVALID_CREDENTIALS_ERROR':
-          setError("That passkey isn't registered with Nightcap (or was removed). Create a new one below.");
+          setError("That passkey isn't registered with Roadside Rooms (or was removed). Create a new one below.");
           return;
         case 'SIGN_IN_NOT_ALLOWED':
           setError(res.reason);

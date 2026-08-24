@@ -7,19 +7,25 @@ interface InputProps extends TextInputProps {
   error?: string;
   containerStyle?: ViewStyle;
   icon?: React.ReactNode;
+  /** Marks the field as required (renders an accent asterisk after the label). */
+  required?: boolean;
 }
 
-export default function Input({ label, error, containerStyle, icon, ...props }: InputProps) {
+export default function Input({ label, error, containerStyle, icon, required, ...props }: InputProps) {
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>
+        {label}
+        {required ? <Text style={styles.required}> *</Text> : null}
+      </Text>
       <View style={[styles.inputWrapper, focused && styles.inputFocused, error && styles.inputError]}>
         {icon && <View style={styles.iconWrapper}>{icon}</View>}
         <TextInput
           style={[styles.input, icon ? styles.inputWithIcon : null]}
           placeholderTextColor={Colors.textLo}
+          {...props}
           onFocus={(e) => {
             setFocused(true);
             props.onFocus?.(e);
@@ -28,10 +34,13 @@ export default function Input({ label, error, containerStyle, icon, ...props }: 
             setFocused(false);
             props.onBlur?.(e);
           }}
-          {...props}
         />
       </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && (
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
@@ -46,6 +55,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'Inter-SemiBold',
     marginBottom: Spacing.xs,
+  },
+  required: {
+    color: Colors.accent,
   },
   inputWrapper: {
     backgroundColor: Colors.bgElevatedHi,
