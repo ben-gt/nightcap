@@ -18,7 +18,7 @@ export default function Input({ label, error, containerStyle, icon, ...props }: 
       <View style={[styles.inputWrapper, focused && styles.inputFocused, error && styles.inputError]}>
         {icon && <View style={styles.iconWrapper}>{icon}</View>}
         <TextInput
-          style={[styles.input, icon && styles.inputWithIcon]}
+          style={[styles.input, icon ? styles.inputWithIcon : null]}
           placeholderTextColor={Colors.textLo}
           onFocus={(e) => {
             setFocused(true);
