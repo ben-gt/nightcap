@@ -7,8 +7,13 @@ const UserRoles = require('supertokens-node/recipe/userroles');
 const UserMetadata = require('supertokens-node/recipe/usermetadata');
 const WebAuthn = require('supertokens-node/recipe/webauthn');
 const { verifySession } = require('supertokens-node/recipe/session/framework/express');
+const { createLockService, lockIdForListing } = require('./lock');
 
 const PORT = 3001;
+
+// Fails fast (loudly) if LOCK_PROVIDER=ttlock is selected without credentials.
+const lockService = createLockService();
+console.log(`Lock provider: ${lockService.name}`);
 
 const WEBSITE_DOMAIN = process.env.WEBSITE_DOMAIN || 'https://nightcap.gnrl.tech';
 // WebAuthn relying party: must match the hostname the browser sees, otherwise
@@ -93,6 +98,105 @@ app.get('/api/me', verifySession(), async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  }
+});
+
+// ── Door codes ─────────────────────────────────────────────────────────────
+//
+// Bookings themselves live client-side (deliberate pass-1 scope), so this
+// endpoint is intentionally minimal: a signed-in user asks for a passcode for
+// a stay window at a listing, the server maps the listing to a lock and asks
+// the active lock driver. The client stores the result on its booking record.
+
+// Small in-memory rate limit: a user gets at most RATE_MAX passcode requests
+// per RATE_WINDOW_MS. Enough for reserve + a few retries, hostile to loops.
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_MAX = 10;
+const passcodeRequests = new Map(); // userId -> [timestamps]
+
+function passcodeRateLimited(userId) {
+  const now = Date.now();
+  const seen = (passcodeRequests.get(userId) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (seen.length >= RATE_MAX) {
+    passcodeRequests.set(userId, seen);
+    return true;
+  }
+  seen.push(now);
+  passcodeRequests.set(userId, seen);
+  return false;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const STAY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_STAY_NIGHTS = 31;
+const MAX_DAYS_AHEAD = 366;
+
+app.post('/api/stays/:stayId/passcode', express.json(), verifySession(), async (req, res) => {
+  const userId = req.session.getUserId();
+  if (passcodeRateLimited(userId)) {
+    return res.status(429).json({ error: 'Too many door-code requests. Try again in a minute.' });
+  }
+
+  const { stayId } = req.params;
+  const { listingId, checkIn, checkOut } = req.body || {};
+
+  if (!STAY_ID_RE.test(stayId)) {
+    return res.status(400).json({ error: 'Invalid stay id.' });
+  }
+  if (!DATE_RE.test(checkIn || '') || !DATE_RE.test(checkOut || '')) {
+    return res.status(400).json({ error: 'checkIn and checkOut must be YYYY-MM-DD dates.' });
+  }
+
+  // Don't trust client-supplied windows blindly: the window must look like a
+  // real stay — bounded length, not deep in the past, not absurdly far ahead.
+  const DAY = 24 * 60 * 60 * 1000;
+  const start = new Date(`${checkIn}T00:00:00Z`);
+  const checkOutStart = new Date(`${checkOut}T00:00:00Z`);
+  // Cover the whole check-out day: the code dies at midnight after check-out,
+  // erring toward access rather than lockout (see lock/validity.js).
+  const end = new Date(checkOutStart.getTime() + DAY);
+  const now = Date.now();
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    end.getTime() <= start.getTime()
+  ) {
+    return res.status(400).json({ error: 'Check-out must be after check-in.' });
+  }
+  if (end.getTime() - start.getTime() > (MAX_STAY_NIGHTS + 1) * DAY) {
+    return res.status(400).json({ error: `Stays longer than ${MAX_STAY_NIGHTS} nights are not supported.` });
+  }
+  if (end.getTime() < now - 2 * DAY) {
+    return res.status(400).json({ error: 'That stay is already over.' });
+  }
+  if (start.getTime() > now + MAX_DAYS_AHEAD * DAY) {
+    return res.status(400).json({ error: 'That stay is too far in the future.' });
+  }
+
+  const lockId = lockIdForListing(listingId);
+  if (lockId === null) {
+    return res.status(404).json({ error: 'No lock is configured for that listing.' });
+  }
+
+  try {
+    // The stay id seeds the simulated driver's deterministic code, so retrying
+    // the same stay always yields the same code.
+    const issued = await lockService.issuePasscode({
+      lockId,
+      startsAt: start,
+      endsAt: end,
+      name: `stay-${stayId}`,
+    });
+    res.json({
+      code: issued.code,
+      simulated: issued.simulated,
+      startsAt: issued.startsAt,
+      endsAt: issued.endsAt,
+    });
+  } catch (err) {
+    // Never invent a code on failure — report honestly and let the client retry.
+    console.error(`issuePasscode failed (provider=${lockService.name}, lockId=${lockId}):`, err);
+    res.status(502).json({ error: 'Could not issue a door code right now.' });
   }
 });
 
